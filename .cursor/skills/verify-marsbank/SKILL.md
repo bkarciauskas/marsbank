@@ -25,7 +25,7 @@ Prove the sign-in journey:
 npm run test:e2e
 ```
 
-`e2e/sign-in.mjs` starts its own server on `127.0.0.1:4173` (`MARSBANK_E2E_PORT` to override), picks Aaron on `/login`, enters Mars Bank, and opens Accounts. It uses installed Chrome. It does not attach to port 3000. A passing run prints `{"ok":true,...}`.
+`npm run test:e2e` runs `e2e/sign-in.mjs`, then `e2e/incoming-bell.mjs`. `e2e/sign-in.mjs` starts its own server on `127.0.0.1:4173` (`MARSBANK_E2E_PORT` to override), picks Aaron on `/login`, enters Mars Bank, and opens Accounts. `e2e/incoming-bell.mjs` starts its own server on `127.0.0.1:4174` (`MARSBANK_E2E_BELL_PORT` to override). Both use installed Chrome. Neither attaches to port 3000. A passing run prints `{"ok":true,...}`.
 
 The rest of this skill is the screenshot harness on port 4317. Use it when a change needs saved screenshots, ARIA snapshots, or a register JSON proof. `npm run test:e2e` is enough for a sign-in or accounts change.
 
