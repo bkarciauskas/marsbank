@@ -31,5 +31,4 @@ Preconditions:
 ## Gotchas
 
 - Scope the **Reports** click to the navigation named `Banking`. The word also appears in other copy.
-- A drilled link such as `/banking/reports?view=flow&flow=out` replaces the summary with one slice. The drive uses the unsliced page.
 - **Open full ledger** is an entry to Activity. A shot of that ledger does not replace the activity search proof.
