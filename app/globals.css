@@ -3670,6 +3670,68 @@ a.desk-demo-flag:focus-visible {
   font-weight: 600;
 }
 
+.desk-utilisation-body {
+  display: grid;
+  gap: 14px;
+  padding: 18px 22px;
+}
+
+.desk-utilisation-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  color: var(--desk-ink-soft);
+  font-size: var(--desk-text-sm);
+}
+
+.desk-utilisation-label strong {
+  color: var(--desk-ink);
+  font-weight: 600;
+}
+
+.desk-utilisation-track {
+  display: flex;
+  overflow: hidden;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--desk-rule);
+}
+
+/* Debt is ink, never signal. A sliver of owing stays visible at 4px. */
+.desk-utilisation-track span {
+  min-width: 4px;
+  border-radius: 9999px;
+  background: var(--desk-ink);
+}
+
+.desk-utilisation-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  margin: 0;
+}
+
+.desk-utilisation-legend dt {
+  color: var(--desk-ink-soft);
+  font-size: var(--desk-text-xs);
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.desk-utilisation-legend dd {
+  margin: 4px 0 0;
+  color: var(--desk-ink);
+  font-size: var(--desk-text-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.desk-utilisation-legend dd.spendable {
+  color: var(--blue);
+}
+
 .desk-planner-view h3 {
   margin: 0;
   padding: 16px 22px 0;

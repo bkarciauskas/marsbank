@@ -2,6 +2,7 @@ import type {
   Account,
   BankSnapshot,
   CardStatus,
+  CreditAccount,
   OffsetAccount,
   PayIdTransferCommand,
   TransferCommand,
@@ -91,6 +92,26 @@ export function availableBalance(account: Account): TokenAmount {
     case "loan":
       return tokens(0);
   }
+}
+
+export type CreditUtilisation = {
+  owed: TokenAmount;
+  available: TokenAmount;
+  limit: TokenAmount;
+  /** Share of the limit owed, in hundredths of a percent, rounded half up. */
+  basisPoints: number;
+};
+
+export function creditUtilisation(account: CreditAccount): CreditUtilisation {
+  return {
+    owed: account.owed,
+    available: availableBalance(account),
+    limit: account.limit,
+    basisPoints:
+      account.limit > 0
+        ? Math.round((account.owed * 10_000) / account.limit)
+        : 0,
+  };
 }
 
 export function displayBalance(account: Account): TokenAmount {

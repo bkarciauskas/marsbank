@@ -6,6 +6,7 @@ import {
   applyPayIdTransfer,
   applyTransfer,
   availableBalance,
+  creditUtilisation,
   displayBalance,
   loanPosition,
   needsStepUp,
@@ -319,5 +320,37 @@ describe("PayID send limits", () => {
     );
 
     expect(sentThisSol(posted(moved), morning)).toBe(0);
+  });
+
+  it("measures Expedition Credit owing against its limit", () => {
+    const credit = seedSnapshot.accounts.find(
+      (account) => account.kind === "credit",
+    );
+    if (credit?.kind !== "credit") throw new Error("seed has no credit account");
+
+    expect(creditUtilisation(credit)).toEqual({
+      owed: 82_640,
+      available: 49_917_360,
+      limit: DEMO_CREDIT_LIMIT,
+      basisPoints: 17,
+    });
+  });
+
+  it("rounds utilisation to basis points and survives a zero limit", () => {
+    const credit = seedSnapshot.accounts.find(
+      (account) => account.kind === "credit",
+    );
+    if (credit?.kind !== "credit") throw new Error("seed has no credit account");
+
+    expect(
+      creditUtilisation({ ...credit, owed: tokens(25_000_000) }).basisPoints,
+    ).toBe(5_000);
+    expect(
+      creditUtilisation({ ...credit, owed: tokens(0) }).basisPoints,
+    ).toBe(0);
+    expect(
+      creditUtilisation({ ...credit, limit: tokens(0), owed: tokens(0) })
+        .basisPoints,
+    ).toBe(0);
   });
 });

@@ -86,6 +86,12 @@
         "9:47"
       ]
     },
+    "components/banking/credit-utilisation.tsx": {
+      "figma": [
+        "2006:2994"
+      ],
+      "note": "Frame 'Credit utilisation — Ready for dev' on screen 20:1651 (MARS-29)."
+    },
     "components/banking/incoming-bell.tsx": {
       "figma": [
         "15:4",
