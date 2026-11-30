@@ -37,3 +37,7 @@ npm run test
 
 For a UI change, follow `.cursor/skills/verify-marsbank/SKILL.md`. Leave `/demo` working.
 
+## Figma
+
+`design/figma-map.json` maps routes, component files, and CSS tokens to the Figma file "Mars Bank — Design System". A new page, component file, or custom property needs an entry; `node scripts/design-drift.mjs` lists what's missing. Figma links and design sync requests follow `.cursor/skills/design-sync/SKILL.md`.
+

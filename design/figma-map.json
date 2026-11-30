@@ -1,0 +1,403 @@
+{
+  "$comment": "Figma <-> code map for the Mars Bank design system. Read by scripts/design-drift.mjs and the design-sync skill. Every page route, every components/**/*.tsx file and every custom property in app/globals.css must have an entry; add one in the same PR that adds the code.",
+  "fileKey": "WV9rQu1zH0OmIgzkYtaI77",
+  "fileUrl": "https://www.figma.com/design/WV9rQu1zH0OmIgzkYtaI77",
+  "routes": {
+    "/": {
+      "status": "ignored",
+      "reason": "Public marketing home, out of v1 scope"
+    },
+    "/demo": {
+      "status": "ignored",
+      "reason": "Presenter console, not part of the banking flow"
+    },
+    "/login": {
+      "screens": [
+        "23:3020",
+        "23:3142"
+      ]
+    },
+    "/banking": {
+      "screens": [
+        "20:2",
+        "20:403",
+        "23:3244"
+      ]
+    },
+    "/banking/accounts": {
+      "screens": [
+        "20:675"
+      ]
+    },
+    "/banking/accounts/[accountId]": {
+      "screens": [
+        "20:917",
+        "20:1419",
+        "20:1651"
+      ]
+    },
+    "/banking/activity": {
+      "screens": [
+        "23:2156"
+      ]
+    },
+    "/banking/cards": {
+      "screens": [
+        "22:1803"
+      ]
+    },
+    "/banking/reports": {
+      "screens": [
+        "23:2481"
+      ]
+    },
+    "/banking/settings": {
+      "screens": [
+        "23:2705",
+        "23:2853"
+      ]
+    },
+    "/banking/transfer": {
+      "screens": [
+        "21:1337",
+        "21:1492",
+        "21:1663",
+        "21:1806",
+        "23:3515"
+      ]
+    }
+  },
+  "components": {
+    "components/banking/account-list.tsx": {
+      "figma": [
+        "11:28",
+        "11:119",
+        "11:126"
+      ]
+    },
+    "components/banking/banking-shell.tsx": {
+      "figma": [
+        "10:21",
+        "10:99",
+        "10:138",
+        "9:4",
+        "9:21",
+        "9:32",
+        "9:47"
+      ]
+    },
+    "components/banking/incoming-bell.tsx": {
+      "figma": [
+        "15:4",
+        "15:29",
+        "6:9"
+      ]
+    },
+    "components/banking/loan-offset-planner.tsx": {
+      "figma": [
+        "19:11"
+      ]
+    },
+    "components/banking/spend-grouping.tsx": {
+      "figma": [
+        "17:4",
+        "17:33"
+      ]
+    },
+    "components/banking/survey-select.tsx": {
+      "figma": [
+        "8:4",
+        "7:117"
+      ]
+    },
+    "components/banking/transaction-list.tsx": {
+      "figma": [
+        "12:21",
+        "12:34"
+      ]
+    },
+    "components/banking/transfer-form.tsx": {
+      "figma": [
+        "16:4",
+        "16:32",
+        "16:35",
+        "16:40",
+        "16:62",
+        "16:66",
+        "16:69",
+        "7:30",
+        "6:44"
+      ]
+    },
+    "components/brand/theme-toggle.tsx": {
+      "figma": [
+        "17:50",
+        "7:84"
+      ]
+    },
+    "components/brand/wordmark.tsx": {
+      "figma": [
+        "4:200",
+        "4:201"
+      ]
+    },
+    "components/demo/demo-console.tsx": {
+      "status": "ignored",
+      "reason": "Presenter console"
+    },
+    "components/demo/sdk-triage-panel.tsx": {
+      "status": "ignored",
+      "reason": "Presenter console"
+    },
+    "components/public/hero.tsx": {
+      "status": "ignored",
+      "reason": "Public marketing home, v2"
+    },
+    "components/public/public-header.tsx": {
+      "figma": [
+        "18:18"
+      ]
+    },
+    "components/public/survey-field.tsx": {
+      "status": "ignored",
+      "reason": "Used only by the marketing hero, v2"
+    },
+    "components/public/token-story-slides.tsx": {
+      "status": "ignored",
+      "reason": "Public marketing home, v2"
+    }
+  },
+  "elements": {
+    ".request-queue-item": {
+      "status": "proposed",
+      "source": "components/banking/transfer-form.tsx",
+      "branch": "BgC5mFz2o8U2NstE2xgAWb",
+      "figma": [
+        "2003:33"
+      ],
+      "note": "Built on Figma branch sync/request-queue-item; re-resolve IDs after the branch merges."
+    },
+    "button-leading-icon": {
+      "status": "missing-in-figma",
+      "source": "app/banking/accounts/[accountId]/page.tsx",
+      "note": "Desk buttons render a leading lucide icon (Send tokens, Open habitat loan); Figma Button 5:4 has only a trailing icon slot."
+    }
+  },
+  "tokens": {
+    "--blue": {
+      "variable": "VariableID:2:64",
+      "name": "brand/blue"
+    },
+    "--blue-dark": {
+      "variable": "VariableID:2:65",
+      "name": "brand/blue-dark"
+    },
+    "--body-font": {
+      "variable": "VariableID:2:92",
+      "name": "font/body"
+    },
+    "--danger": {
+      "variable": "VariableID:2:67",
+      "name": "brand/danger"
+    },
+    "--danger-bright": {
+      "variable": "VariableID:2:68",
+      "name": "brand/danger-bright"
+    },
+    "--desk-canvas": {
+      "variable": "VariableID:2:70",
+      "name": "desk/canvas"
+    },
+    "--desk-chrome": {
+      "variable": "VariableID:2:82",
+      "name": "desk/chrome/base"
+    },
+    "--desk-chrome-button": {
+      "variable": "VariableID:2:87",
+      "name": "desk/chrome/button"
+    },
+    "--desk-chrome-button-hover": {
+      "variable": "VariableID:2:88",
+      "name": "desk/chrome/button-hover"
+    },
+    "--desk-chrome-hover": {
+      "variable": "VariableID:2:83",
+      "name": "desk/chrome/hover"
+    },
+    "--desk-chrome-ink": {
+      "variable": "VariableID:2:84",
+      "name": "desk/chrome/ink"
+    },
+    "--desk-chrome-muted": {
+      "variable": "VariableID:2:85",
+      "name": "desk/chrome/muted"
+    },
+    "--desk-chrome-rule": {
+      "variable": "VariableID:2:86",
+      "name": "desk/chrome/rule"
+    },
+    "--desk-font": {
+      "variable": "VariableID:2:93",
+      "name": "font/desk"
+    },
+    "--desk-ink": {
+      "variable": "VariableID:2:73",
+      "name": "desk/ink"
+    },
+    "--desk-ink-faint": {
+      "variable": "VariableID:2:75",
+      "name": "desk/ink-faint"
+    },
+    "--desk-ink-soft": {
+      "variable": "VariableID:2:74",
+      "name": "desk/ink-soft"
+    },
+    "--desk-measure-ledger": {
+      "variable": "VariableID:2:126",
+      "name": "desk/measure-ledger"
+    },
+    "--desk-measure-register": {
+      "variable": "VariableID:2:127",
+      "name": "desk/measure-register"
+    },
+    "--desk-measure-task": {
+      "variable": "VariableID:2:128",
+      "name": "desk/measure-task"
+    },
+    "--desk-radius": {
+      "variable": "VariableID:2:124",
+      "name": "radius/desk-card"
+    },
+    "--desk-rule": {
+      "variable": "VariableID:2:76",
+      "name": "desk/rule"
+    },
+    "--desk-rule-strong": {
+      "variable": "VariableID:2:77",
+      "name": "desk/rule-strong"
+    },
+    "--desk-shade": {
+      "variable": "VariableID:2:72",
+      "name": "desk/shade"
+    },
+    "--desk-sheet": {
+      "variable": "VariableID:2:71",
+      "name": "desk/sheet"
+    },
+    "--desk-text-2xl": {
+      "variable": "VariableID:2:101",
+      "name": "desk/text/2xl"
+    },
+    "--desk-text-3xl": {
+      "variable": "VariableID:2:102",
+      "name": "desk/text/3xl"
+    },
+    "--desk-text-base": {
+      "variable": "VariableID:2:97",
+      "name": "desk/text/base"
+    },
+    "--desk-text-display": {
+      "variable": "VariableID:2:103",
+      "name": "desk/text/display"
+    },
+    "--desk-text-figure": {
+      "variable": "VariableID:2:104",
+      "name": "desk/text/figure"
+    },
+    "--desk-text-lg": {
+      "variable": "VariableID:2:99",
+      "name": "desk/text/lg"
+    },
+    "--desk-text-md": {
+      "variable": "VariableID:2:98",
+      "name": "desk/text/md"
+    },
+    "--desk-text-micro": {
+      "variable": "VariableID:2:94",
+      "name": "desk/text/micro"
+    },
+    "--desk-text-sm": {
+      "variable": "VariableID:2:96",
+      "name": "desk/text/sm"
+    },
+    "--desk-text-xl": {
+      "variable": "VariableID:2:100",
+      "name": "desk/text/xl"
+    },
+    "--desk-text-xs": {
+      "variable": "VariableID:2:95",
+      "name": "desk/text/xs"
+    },
+    "--display": {
+      "variable": "VariableID:2:91",
+      "name": "font/display"
+    },
+    "--error": {
+      "variable": "VariableID:2:59",
+      "name": "public/error"
+    },
+    "--ink": {
+      "variable": "VariableID:2:50",
+      "name": "public/ink"
+    },
+    "--ink-soft": {
+      "variable": "VariableID:2:51",
+      "name": "public/ink-soft"
+    },
+    "--line": {
+      "variable": "VariableID:2:54",
+      "name": "public/line"
+    },
+    "--mineral": {
+      "variable": "VariableID:2:53",
+      "name": "public/mineral"
+    },
+    "--muted": {
+      "variable": "VariableID:2:55",
+      "name": "public/muted"
+    },
+    "--nav-rule": {
+      "variable": "VariableID:2:56",
+      "name": "public/nav-rule"
+    },
+    "--oxide": {
+      "variable": "VariableID:2:62",
+      "name": "brand/oxide"
+    },
+    "--oxide-dark": {
+      "variable": "VariableID:2:63",
+      "name": "brand/oxide-dark"
+    },
+    "--paper": {
+      "variable": "VariableID:2:52",
+      "name": "public/paper"
+    },
+    "--radius": {
+      "variable": "VariableID:2:122",
+      "name": "radius/public-object"
+    },
+    "--rule-soft": {
+      "variable": "VariableID:2:57",
+      "name": "public/rule-soft"
+    },
+    "--shadow": {
+      "style": "Elevation/Sheet"
+    },
+    "--sheet": {
+      "variable": "VariableID:2:60",
+      "name": "public/sheet"
+    },
+    "--success": {
+      "variable": "VariableID:2:66",
+      "name": "brand/success"
+    },
+    "--utility": {
+      "variable": "VariableID:2:61",
+      "name": "public/utility"
+    },
+    "--wash": {
+      "variable": "VariableID:2:58",
+      "name": "public/wash"
+    }
+  }
+}
