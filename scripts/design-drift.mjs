@@ -73,11 +73,14 @@ export function compareInventory(inventory, manifest, options = {}) {
 
   const changed = options.changedFiles;
   const touches = (/** @type {string} */ file) => !changed || changed.includes(file);
-  const routeFile = (/** @type {string} */ route) =>
-    route === "/" ? "app/page.tsx" : `app${route}/page.tsx`;
+  const routeTouched = (/** @type {string} */ route) =>
+    !changed ||
+    changed.some(
+      (file) => /[\\/]page\.tsx$/.test(file) && routeFromPageFile(file) === route,
+    );
 
   const report = {
-    unmappedRoutes: routes.unmapped.filter((route) => touches(routeFile(route))),
+    unmappedRoutes: routes.unmapped.filter(routeTouched),
     unmappedComponents: components.unmapped.filter(touches),
     unmappedTokens: changed && !changed.includes("app/globals.css") ? [] : tokens.unmapped,
     staleRoutes: routes.stale,
@@ -147,7 +150,7 @@ function main(argv) {
   } else {
     process.stdout.write(renderMarkdown(report));
   }
-  if (process.env.GITHUB_STEP_SUMMARY) {
+  if (process.env.GITHUB_STEP_SUMMARY && !base) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, renderMarkdown(report));
   }
   if (flag("--strict") && report.drift > 0) process.exitCode = 1;

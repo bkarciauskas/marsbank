@@ -73,6 +73,20 @@ describe("compareInventory", () => {
     expect(report.openElements).toEqual([]);
   });
 
+  it("matches changed route-group page files to unmapped routes", () => {
+    const groupedInventory = {
+      routes: ["/", "/login", "/banking"],
+      components: [],
+      tokens: [],
+    };
+    const groupedManifest = { routes: { "/": { status: "ignored" } } };
+    const report = compareInventory(groupedInventory, groupedManifest, {
+      changedFiles: ["app/(public)/login/page.tsx"],
+    });
+    expect(report.unmappedRoutes).toEqual(["/login"]);
+    expect(report.unmappedRoutes).not.toContain("/banking");
+  });
+
   it("renders a clean summary when nothing drifted", () => {
     const clean = compareInventory(
       { routes: ["/banking"], components: [], tokens: [] },
