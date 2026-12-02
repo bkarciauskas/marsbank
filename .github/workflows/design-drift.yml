@@ -1,0 +1,29 @@
+name: design-drift
+
+# Informational: lists code UI that design/figma-map.json does not map to Figma.
+# Not a required check, and the job never fails on drift.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  design-drift:
+    name: design-drift
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Changed files in this PR
+        if: github.event_name == 'pull_request'
+        run: node scripts/design-drift.mjs --base "${{ github.event.pull_request.base.sha }}"
+      - name: Whole repository
+        run: node scripts/design-drift.mjs
