@@ -3,6 +3,7 @@
 import { ArrowLeft, ArrowLeftRight, Copy, Home } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { CreditUtilisation } from "@/components/banking/credit-utilisation";
 import { LoanOffsetPlanner } from "@/components/banking/loan-offset-planner";
 import { TransactionList } from "@/components/banking/transaction-list";
 import type { Account } from "@/lib/domain";
@@ -114,6 +115,8 @@ export default function AccountDetailPage() {
           ) : null}
         </div>
       ) : null}
+
+      {account.kind === "credit" ? <CreditUtilisation account={account} /> : null}
 
       {account.kind === "offset" && linkedLoan ? (
         <section className="desk-card desk-offset-note">
