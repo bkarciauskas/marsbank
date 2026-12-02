@@ -48,6 +48,15 @@ It lists page routes, `components/**/*.tsx` files, and `app/globals.css` custom 
 5. **Propose.** Screenshot the component set and preview, then post them with the branch URL in the thread and on the ticket. Set the element to `proposed` with `branch` and the branch node IDs in a small `figma-map.json` PR. Do not merge the Figma branch.
 6. **After a person merges the branch in Figma:** re-resolve the new nodes in the main file by name (`search_design_system` or `get_metadata`), set the element to `mapped` with the main-file IDs, and move the ticket to `31` once that PR merges.
 
+## Live demo mode (`figma-demo`)
+
+When a `#mars-bank-design` prompt asks for a live demo run (or targets either repeatable demo item — node `2023:14` `PayID & transfer limits — Ready for dev` on Settings `23:2705`, or `button-leading-icon` in `design/figma-map.json`):
+
+- Label the GitHub PR **`figma-demo`** and **do not enable auto-merge** so `main` stays untouched until a human explicitly merges it and `reset figma demo` can close the PR cleanly.
+- For Code to design live demo runs, name the Figma branch with a unique date and run suffix: `sync/<slug>-demo-<yyyymmdd>-<n>` (for example `sync/button-leading-icon-demo-20261203-1`) so repeated demos never collide with older unmerged branches.
+- Do not rename node `2023:14` away from `Ready for dev` unless its PR is actually merged onto `main`.
+- After a demo, say `reset figma demo` (handled by `.cursor/skills/reset-demo-board/SKILL.md`) to close `figma-demo` PRs, retire live tickets (preserving `MARS-29` and PRs #57/#58), and verify node `2023:14` is still `Ready for dev`.
+
 ## Figma facts this workflow relies on
 
 - The file supports branches (Organization or Enterprise plan). `create_branch` returns a new file key; use it as `fileKey` for every call on the branch.

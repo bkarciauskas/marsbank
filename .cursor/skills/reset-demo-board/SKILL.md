@@ -1,6 +1,6 @@
 ---
 name: reset-demo-board
-description: Resets the Mars Bank Jira demo board, GitHub demo pull requests, Cursor Project board, and Agent SDK bug-triage demo artifacts to demo-ready state without touching marsbank-plan work, demo-example pull requests, or demo-bug-seed tickets. Use when the user says reset the board, reset the Jira tickets, reset MARS-N, reset the demo pull requests, reset bug triage, or reset sdk bugs.
+description: Resets the Mars Bank Jira demo board, GitHub demo pull requests, Cursor Project board, Agent SDK bug-triage demo artifacts, and Figma design-sync demo artifacts to demo-ready state without touching marsbank-plan work, demo-example pull requests, demo-bug-seed tickets, or permanent Figma baselines (PRs #57/#58 and MARS-29). Use when the user says reset the board, reset the Jira tickets, reset MARS-N, reset the demo pull requests, reset bug triage, reset sdk bugs, reset figma demo, or reset design sync.
 disable-model-invocation: true
 ---
 
@@ -13,7 +13,7 @@ Do not reset unless the user asked. Do not edit `features.md`. Do not edit `demo
 A full pre-demo reset pairs [.cursor/skills/demo-reset/SKILL.md](../demo-reset/SKILL.md) with this skill.
 
 1. Run `demo-reset` Teardown to revert any planted hold, stop `verify-marsbank`, restore the Mars Bank app ledger and `/demo` scenarios, and close disposable demo pull requests.
-2. Run `reset-demo-board` to restore the Jira `MARS` board, retire `slack-demo` artifacts, reset Agent SDK bug-triage demo artifacts (Jira bugs, bot fix PRs, and EC2 bot state), and sync the Cursor Project board.
+2. Run `reset-demo-board` to restore the Jira `MARS` board, retire `slack-demo` artifacts, reset Agent SDK bug-triage demo artifacts (Jira bugs, bot fix PRs, and EC2 bot state), reset Figma design-sync demo artifacts (`figma-demo` PRs, live `design-to-code` / `design-sync` tickets, and node `2023:14`), and sync the Cursor Project board.
 3. Run `demo-reset` Pre-demo (`refresh-demo-examples.mjs`) to rebase open `demo-example` pull requests (#30, #31, and #35) onto `origin/main` and confirm green CI.
 
 A board reset on its own runs this skill only. It does not rebase `demo-example` branches unless asked.
@@ -26,6 +26,7 @@ A board reset on its own runs this skill only. It does not rebase `demo-example`
 - Engineering plan stories are `MARS-12` through `MARS-21` and any future story with label `marsbank-plan`.
 - Pre-seeded duplicate-catch Jira Bugs for the Agent SDK triage demo are `MARS-23` ("Overpaying Expedition Credit card silently loses the extra tokens") and `MARS-24` ("Activity sol headings show negative sols after a new transfer"), both labeled `demo-bug-seed`.
 - Live `#mars-bank-support` triage runs file new `MARS` `Bug` issues (without `demo-bug-seed`) and open bug-fix pull requests in `github.com/bkarciauskas/marsbank`.
+- Two-way Figma design-sync runs live in `#mars-bank-design` (`C0CN89MPD4H`) against Figma file `WV9rQu1zH0OmIgzkYtaI77` ("Mars Bank — Design System"). Permanent baselines are PR #57 (infra/skill), PR #58 + `MARS-29` (Expedition Credit utilisation, `2006:2994` marked `In code`), and `.request-queue-item` (once branch `BgC5mFz2o8U2NstE2xgAWb` is merged). Repeatable live-demo targets are Figma node `2023:14` (`PayID & transfer limits — Ready for dev` on Settings `23:2705`) for Figma -> Code and `button-leading-icon` (`missing-in-figma` in `design/figma-map.json`) for Code -> Figma. Live demo PRs carry the `figma-demo` label with auto-merge off.
 - Temporary Slack showcase items carry the `slack-demo` label on Jira or GitHub.
 - The Jira board has no sprints. Columns are `To Do`, `In Progress`, and `Done`. The workflow has no `In Review` status. Never move a story to `In Review`.
 - Pull requests live in `github.com/bkarciauskas/marsbank`.
@@ -47,14 +48,17 @@ Ben Karciauskas's Jira accountId is `712020:03561c63-15cd-478b-a933-718f6a201f8e
 | `MARS-12` through `MARS-21` and any `marsbank-plan` story | Preserve as real engineering state. Never move status, change assignee, or overwrite descriptions. | Never close open pull requests or delete branches for `marsbank-plan` stories. | Preserve `Demo Plan` tasks (`MARS-12` through `MARS-21` and any `marsbank-plan` work in their current status, including `Done` and `Canceled` items). |
 | `MARS-23`, `MARS-24` (`demo-bug-seed`) | Keep open in `To Do` (`11`). Transition back to `To Do` if moved; never add `canceled`, overwrite descriptions, or delete. | Leave untouched (no fix PRs expected). | Leave untouched (not tracked as `Feature` or `Demo Plan` tasks). |
 | Bot-filed `Bug` issues (no `demo-bug-seed` label) | Add labels `canceled` and `demo-reset` (preserving existing labels) and transition to `Done` (`31`). | Close any open bug-fix PR from a triage demo run without merging and delete its branch. Flag merged fixes for unfiled demo bugs for revert. | Move any ad-hoc triage task to `Canceled` (`canceled`) and clear active links. |
+| Figma baseline (`MARS-29`, PR #57, PR #58, `.request-queue-item`) | Keep `MARS-29` in `Done`. Never cancel, reopen, or overwrite. | Keep merged PRs #57 and #58 untouched. Never revert them. | Leave completed baseline tasks untouched. |
+| Live Figma demo runs (`figma-demo`, `design-to-code` != `MARS-29`, `design-sync`) | Add labels `canceled` and `demo-reset`, clear assignee to `null`, transition to `Done` (`31`), and post a short reset comment. | Close any open unmerged `figma-demo` or live `design-to-code` / `design-sync` PR without merging and delete its branch. If a live-demo PR merged onto `main`, open a clean `git revert` PR (never force-push `main`). | Move any ad-hoc `design-to-code`, `design-sync`, or `figma-demo` task to `Canceled` (`canceled`) and clear active links. |
 | Temporary `slack-demo` items | Transition to `Done` (`31`), clear assignee to `null`, and add a reset comment. | Close any unmerged `slack-demo` pull request without merging. Delete its branch. | Move any ad-hoc `slack-demo` task to `Canceled` (`canceled`) and remove stale PR or worker links. |
 
 ## Scope
 
 - When the user names one key with `reset MARS-N` for `N` in `1` through `11`, reset only that story across Jira, GitHub, and the Cursor Project board.
 - When the user names `MARS-12` through `MARS-21` or any `marsbank-plan` story, refuse unless the user explicitly confirms editing engineering plan work.
-- When the user says `reset bug triage` or `reset sdk bugs`, run only step 4 (Agent SDK bug-triage demo reset) and step 5 (summary) without modifying `MARS-1` through `MARS-11` or `slack-demo` items.
-- When the user says reset the board, reset the Jira tickets, reset the demo pull requests, or reset everything, run all steps: reset `MARS-1` through `MARS-11`, retire all `slack-demo` artifacts, reset the Agent SDK bug-triage demo artifacts (Jira bugs, bot fix PRs, and EC2 bot state), and sync the Cursor Project board.
+- When the user says `reset bug triage` or `reset sdk bugs`, run only step 4 (Agent SDK bug-triage demo reset) and step 6 (summary) without modifying `MARS-1` through `MARS-11`, `slack-demo` items, or Figma demo artifacts.
+- When the user says `reset figma demo` or `reset design sync`, run only step 5 (Figma design-sync demo reset) and step 6 (summary) without modifying `MARS-1` through `MARS-11`, `slack-demo` items, or Agent SDK bug-triage artifacts.
+- When the user says reset the board, reset the Jira tickets, reset the demo pull requests, or reset everything, run all steps: reset `MARS-1` through `MARS-11`, retire all `slack-demo` artifacts, reset the Agent SDK bug-triage demo artifacts (Jira bugs, bot fix PRs, and EC2 bot state), reset Figma design-sync demo artifacts, and sync the Cursor Project board.
 - Token Payment Requests is checked in `features.md` and its pull request (#25) is already merged. Leave it alone.
 - Any open pull request labeled `demo-example` (#30, #31, and #35) stays open and keeps its head branch. Never close it or delete its branch during a reset.
 
@@ -125,6 +129,24 @@ Restore that feature's sentence plus its Layers line.
        ```
 
      - If Ben's MacBook self-hosted worker is offline, complete the Jira and GitHub cleanup above and note that EC2 `.demo-state/` cleanup waits for `agent worker start`.
-5. Report a concise summary of what changed.
+5. Reset Figma design-sync demo artifacts (full board reset, `reset figma demo`, or `reset design sync`).
+   - **Preserve permanent Figma baselines:**
+     - Never close, revert, or alter PR #57, PR #58, `MARS-29` (`Done`), or `.request-queue-item` (`BgC5mFz2o8U2NstE2xgAWb` / `mapped`).
+   - **Close disposable GitHub PRs and check `main` (`bkarciauskas/marsbank`):**
+     - Close (without merging) any open pull request labelled `figma-demo`, or any open unmerged PR referencing a live `design-to-code` / `design-sync` ticket (other than `MARS-29`), and delete its head branch.
+     - Check `origin/main` to see if a live-demo PR merged by mistake (for example, a PayID & transfer limits component added to `app/banking/settings/page.tsx` or `button-leading-icon` changed from `missing-in-figma` in `design/figma-map.json`). Never force-push `main`; instead open a clean `git revert <merge-sha>` PR restoring `main` and `design/figma-map.json` back to baseline (leaving PRs #57 and #58 intact).
+   - **Retire live Figma demo Jira tickets (`MARS`):**
+     - Query `project = MARS AND labels in (design-to-code, design-sync) AND key != MARS-29 AND (labels is EMPTY OR labels != canceled)` with `searchJiraIssuesUsingJql`. Skip any permanent baseline ticket created for `.request-queue-item` or carrying `marsbank-plan`.
+     - For each live-demo ticket, add labels `canceled` and `demo-reset` (preserving existing labels) and clear `assignee` to `null` with `editJiraIssue`, transition to `31` `Done` with `transitionJiraIssue`, and post a short reset note with `addOrEditJiraIssueComment`.
+     - On the Cursor Project board, move any ad-hoc `design-to-code`, `design-sync`, or `figma-demo` task to `Canceled` and clear active PR/worker links.
+   - **Verify and reset Figma file state (`WV9rQu1zH0OmIgzkYtaI77`):**
+     - Load `figma-use` (plus `figma-generate-design` before any mutation) and call `create_session` on `WV9rQu1zH0OmIgzkYtaI77`.
+     - Check node `2023:14` on Settings (`23:2705`) via `get_metadata`. If it was renamed away from `PayID & transfer limits — Ready for dev` (for example to `— In code`), rename it back to `PayID & transfer limits — Ready for dev` via `use_figma`.
+     - Check whether a temporary `_Proposed` fallback page exists on the main file; if so, remove it via `use_figma`. Never edit library pages or shipped screens/components.
+     - **Figma MCP branch limit:** Figma MCP cannot list, archive, or delete Figma branches (`sync/button-leading-icon-demo-*`). Fresh date/run-suffixed branch names keep repeated demos collision-free; mention optional 1-click branch archiving in Figma's Branches menu in the summary (and note Version history restore if someone merged a demo branch directly in Figma).
+   - **Slack (`#mars-bank-design`, `C0CN89MPD4H`):**
+     - Leave Slack history as-is. The agent only reacts to new `@Cursor` mentions, so past threads do not affect the next demo run.
+6. Report a concise summary of what changed.
    - When board stories were in scope: list each updated `MARS` key, its Jira and Cursor Project board state, and which pull requests were closed or kept (say so if none were closed).
    - When bug-triage artifacts were in scope: confirm pre-seeded bugs (`MARS-23`, `MARS-24`) remain in `To Do`, list which bot-filed Jira bugs were canceled, list which bot fix PRs were closed (and any merged-revert warnings for unfiled demo bugs), and confirm the EC2 `slack-bug-triage.service` state reset (or note it is waiting for `agent worker start`).
+   - When Figma design-sync artifacts were in scope: confirm permanent baselines (`MARS-29`, PR #57, PR #58) are untouched, list closed `figma-demo` PRs (or revert PRs opened if a demo PR had merged), list retired Jira tickets, confirm node `2023:14` is `PayID & transfer limits — Ready for dev` and `button-leading-icon` is `missing-in-figma` in `design/figma-map.json`, and note whether any optional manual Figma branch archiving remains.

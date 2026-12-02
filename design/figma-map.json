@@ -90,7 +90,7 @@
       "figma": [
         "2006:2994"
       ],
-      "note": "Frame 'Credit utilisation — Ready for dev' on screen 20:1651 (MARS-29)."
+      "note": "Frame 'Credit utilisation — In code' on screen 20:1651 (MARS-29)."
     },
     "components/banking/incoming-bell.tsx": {
       "figma": [
@@ -148,6 +148,10 @@
       ]
     },
     "components/demo/demo-console.tsx": {
+      "status": "ignored",
+      "reason": "Presenter console"
+    },
+    "components/demo/design-sync-panel.tsx": {
       "status": "ignored",
       "reason": "Presenter console"
     },

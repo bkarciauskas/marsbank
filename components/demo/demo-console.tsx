@@ -12,6 +12,7 @@ import {
   type DemoScenario,
   type DemoScenarioId,
 } from "@/lib/demo/scenarios";
+import { DesignSyncPanel } from "./design-sync-panel";
 import { SdkTriagePanel } from "./sdk-triage-panel";
 import "./demo-console.css";
 
@@ -36,7 +37,12 @@ type DemoStatus = {
   guardrail?: DemoGuardrail | null;
 };
 
-type ConsoleTab = "hooks" | "debug-mode" | "agent-guardrails" | "agent-sdk";
+type ConsoleTab =
+  | "hooks"
+  | "debug-mode"
+  | "agent-guardrails"
+  | "agent-sdk"
+  | "design-sync";
 
 function consoleTab(active: DemoScenarioId | null): ConsoleTab {
   if (isAgentGuardrailsScenario(active)) return "agent-guardrails";
@@ -237,7 +243,8 @@ export function DemoConsole() {
             a heading change, or a stub route, or adds a style hook or scoped
             rules, and Reset removes exactly that. Reset also restores transfer-form sources, the
             ledger, and the activity log. Agent SDK lists the customer bug
-            reports to post in Slack.
+            reports to post in Slack, and Design Sync lists the two-way Figma
+            prompts and reset commands.
           </p>
         </div>
         <button
@@ -307,8 +314,23 @@ export function DemoConsole() {
         >
           Agent SDK
         </button>
+        <button
+          aria-controls="demo-panel-design-sync"
+          aria-selected={tab === "design-sync"}
+          className={
+            tab === "design-sync" ? "demo-tab demo-tab-selected" : "demo-tab"
+          }
+          id="demo-tab-design-sync"
+          onClick={() => setTab("design-sync")}
+          role="tab"
+          type="button"
+        >
+          Design Sync
+        </button>
       </div>
-      {tab === "agent-sdk" ? (
+      {tab === "design-sync" ? (
+        <DesignSyncPanel copied={copied} onCopy={copyPrompt} />
+      ) : tab === "agent-sdk" ? (
         <SdkTriagePanel copied={copied} onCopy={copyPrompt} />
       ) : tab === "agent-guardrails" ? (
         <div
