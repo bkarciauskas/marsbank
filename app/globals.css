@@ -3764,7 +3764,7 @@ a.desk-demo-flag:focus-visible {
   color: var(--blue);
 }
 
-.desk-credit-glance {
+.desk-glance.desk-credit-glance {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
@@ -3961,12 +3961,12 @@ a.desk-demo-flag:focus-visible {
 @media (max-width: 850px) {
   .desk-planner-fields,
   .desk-planner-view .desk-glance,
-  .desk-credit-glance {
+  .desk-glance.desk-credit-glance {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .desk-planner-view .desk-glance > div,
-  .desk-credit-glance > div {
+  .desk-glance.desk-credit-glance > div {
     min-height: 0;
     border-right: 0;
     padding: 12px 22px;
