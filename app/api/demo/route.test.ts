@@ -1,9 +1,10 @@
 // @vitest-environment node
 
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { NextRequest } from "next/server";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { hookActivityPath } from "@/lib/demo/hook-activity";
 import { hookStampPath } from "@/lib/demo/hook-stamp";
 import {
@@ -12,13 +13,26 @@ import {
   hookKits,
   uninstallAllHookKits,
 } from "@/lib/demo/install-hooks";
-import { revertAgentGuardrails } from "@/lib/demo/agent-guardrails";
+import {
+  agentGuardrailPaths,
+  revertAgentGuardrails,
+  withAgentLock,
+} from "@/lib/demo/agent-guardrails";
+import { scopedContextPaths } from "@/lib/demo/scoped-context";
 import { DEMO_SCENARIO_COOKIE } from "@/lib/demo/scenarios";
 import { accountId } from "@/lib/ids";
 import { availableBalance } from "@/lib/ledger";
 import { getLedgerRepository } from "@/lib/server/ledger-repository";
 import { tokens } from "@/lib/money";
 import { GET, POST } from "./route";
+
+const sandbox = fs.mkdtempSync(
+  path.join(os.tmpdir(), "marsbank-demo-route-test-"),
+);
+agentGuardrailPaths.root = sandbox;
+scopedContextPaths.root = sandbox;
+hookInstallPaths.hooksJson = path.join(sandbox, ".cursor/hooks.json");
+hookInstallPaths.hooksDir = path.join(sandbox, ".cursor/hooks");
 
 function get(cookie = "") {
   return GET(
@@ -47,8 +61,10 @@ describe("demo route", () => {
     await getLedgerRepository().resetAll("cameron");
   });
 
-  afterEach(() => {
-    revertAgentGuardrails();
+  afterEach(async () => {
+    await withAgentLock(() => {
+      revertAgentGuardrails();
+    });
     uninstallAllHookKits();
     try {
       fs.unlinkSync(hookStampPath);
@@ -60,6 +76,10 @@ describe("demo route", () => {
     } catch {
       // activity log is optional
     }
+  });
+
+  afterAll(() => {
+    fs.rmSync(sandbox, { recursive: true, force: true });
   });
 
   it("reports an idle console when no walk is staged", async () => {
@@ -195,7 +215,7 @@ describe("demo route", () => {
     expect(body.guardrail.output).toContain("useBank()");
     expect(
       fs.existsSync(
-        path.join(process.cwd(), "components/demo/planted-ledger-import.tsx"),
+        path.join(sandbox, "components/demo/planted-ledger-import.tsx"),
       ),
     ).toBe(true);
 
@@ -206,7 +226,7 @@ describe("demo route", () => {
     expect((await reset.json()).active).toBeNull();
     expect(
       fs.existsSync(
-        path.join(process.cwd(), "components/demo/planted-ledger-import.tsx"),
+        path.join(sandbox, "components/demo/planted-ledger-import.tsx"),
       ),
     ).toBe(false);
   });

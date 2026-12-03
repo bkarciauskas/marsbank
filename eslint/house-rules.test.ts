@@ -155,6 +155,29 @@ export const amount = tokens(12);
     expect(green).toEqual([]);
   });
 
+  it("restricts lib/domain.ts to only ./money and ./ids (blocks higher-level lib/* imports)", async () => {
+    for (const badImport of [
+      `import type { OutgoingHabit } from "./flow-report"; export type H = OutgoingHabit;`,
+      `import { applyTransfer } from "./ledger"; export const p = applyTransfer;`,
+      `import { demoResidents } from "./fixtures"; export const p = demoResidents;`,
+      `import type { OutgoingHabit } from "@/lib/flow-report"; export type H = OutgoingHabit;`,
+      `import { useState } from "react"; export const p = useState;`,
+      `import postgres from "postgres"; export const p = postgres;`,
+    ]) {
+      const red = await errors(`${badImport}\n`, "lib/domain.ts");
+      expect(red.join("\n")).toContain("lib/domain.ts is the base domain-types layer");
+    }
+
+    const green = await errors(
+      `import type { AccountId } from "./ids";
+import type { TokenAmount } from "./money";
+export type Balance = { id: AccountId; amount: TokenAmount };
+`,
+      "lib/domain.ts",
+    );
+    expect(green).toEqual([]);
+  });
+
   it("rejects postgres and pg outside lib/server/ledger-repository.ts", async () => {
     for (const pkg of ["postgres", "pg", "pg/lib/client"]) {
       const red = await errors(

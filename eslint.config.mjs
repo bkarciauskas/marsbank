@@ -14,6 +14,9 @@ const postgresOnly =
 const domainStaysPure =
   "Domain modules under lib/*.ts stay free of React, Next, lib/store, and the database. Put I/O in lib/server or app/api, and UI in components/ or app/.";
 
+const domainLayering =
+  "lib/domain.ts is the base domain-types layer and may only import ./money and ./ids — never higher-level lib/* modules (like ./flow-report, ./ledger, or ./fixtures), UI, Next, or server code.";
+
 const wholeTokens =
   "Model tokens are whole numbers. Use parseTokenInput() or tokens() from @/lib/money.";
 
@@ -206,6 +209,22 @@ export default defineConfig([
                 "@/components/*",
               ],
               message: domainStaysPure,
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["lib/domain.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^(?!\\./(?:money|ids)$).+",
+              message: domainLayering,
             },
           ],
         },

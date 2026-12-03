@@ -7,6 +7,8 @@
 #   bash verification/transfer-ledger/check.sh            # everything
 #   bash verification/transfer-ledger/check.sh baseline   # scenarios whose name contains "baseline"
 #   bash verification/transfer-ledger/check.sh --drift    # covered files changed since the sync commit
+#   bash verification/transfer-ledger/check.sh --drift --strict
+#       # exit non-zero when covered files diverge from sync-commit
 #   bash verification/transfer-ledger/check.sh --set LockRows=FALSE baseline
 #       # apply a model switch on top of every scenario, to mirror a code change
 set -euo pipefail
@@ -20,28 +22,51 @@ JAR="$TOOLS/tla2tools-$TLA_VERSION.jar"
 OUT="$HERE/out"
 
 drift() {
+  local strict="${1:-0}"
   local sync
   sync="$(tr -d '[:space:]' < "$HERE/sync-commit")"
   mapfile -t files < <(grep -v '^#' "$HERE/covered-files.txt" | sed '/^$/d')
   echo "Sync commit: $sync"
   if git -C "$ROOT" diff --quiet "$sync" -- "${files[@]}"; then
     echo "Covered files match the sync commit (working tree included)."
+    return 0
   else
     echo "Covered files changed since the sync commit:"
     git -C "$ROOT" diff --stat "$sync" -- "${files[@]}"
+    if [[ "$strict" == "1" ]]; then
+      return 1
+    fi
+    return 0
   fi
 }
 
-if [[ "${1:-}" == "--drift" ]]; then
-  drift
-  exit 0
-fi
-
+STRICT=0
+DRIFT_ONLY=0
 EXTRA=""
-while [[ "${1:-}" == "--set" ]]; do
-  EXTRA="$EXTRA $2"
-  shift 2
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --drift)
+      DRIFT_ONLY=1
+      shift
+      ;;
+    --strict)
+      STRICT=1
+      shift
+      ;;
+    --set)
+      EXTRA="$EXTRA $2"
+      shift 2
+      ;;
+    *)
+      break
+      ;;
+  esac
 done
+
+if [[ "$DRIFT_ONLY" == "1" ]]; then
+  drift "$STRICT"
+  exit $?
+fi
 
 command -v java >/dev/null || { echo "Install a Java 11+ runtime (java on PATH)." >&2; exit 2; }
 mkdir -p "$TOOLS" "$OUT"
@@ -130,7 +155,9 @@ if [[ -z "$filter" || "step-contract" == *"$filter"* ]]; then
 fi
 
 echo
-drift
+if ! drift "$STRICT"; then
+  status=1
+fi
 echo
 if [[ -n "$EXTRA" ]]; then
   echo "Ran with --set$EXTRA on every scenario; compare against the baseline in the skill, not this exit code." >&2

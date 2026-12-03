@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { readdirSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
@@ -170,5 +171,134 @@ describe("architecture and domain invariants", () => {
     const deskCardMatch = css.match(/^\.desk-card\s*\{([^}]*)\}/m);
     expect(deskCardMatch).not.toBeNull();
     expect(deskCardMatch?.[1] ?? "").not.toMatch(/box-shadow\s*:/i);
+  });
+
+  it("never pairs signal blue (var(--blue)) with debt, cap, budget, limit, owed, loan, or overspend UI", () => {
+    const debtOrCapKeyword =
+      /\b(?:debt|cap|caps|budget|budgets|limit|limits|owed|owing|loan|loans|overspend|exceeded)\b/i;
+    const debtOrCapPath =
+      /(?:debt|cap|budget|limit|owed|loan|overspend)/i;
+    const signalBlue = /var\(\s*--blue\b/;
+    const allowedPseudo = /(?::focus(?:-visible)?|::selection)\b/;
+
+    function findSignalBlueViolations(relPath: string, source: string): string[] {
+      if (!signalBlue.test(source)) return [];
+      const violations: string[] = [];
+
+      if (relPath.endsWith(".css")) {
+        const cleaned = source.replace(/\/\*[\s\S]*?\*\//g, "");
+        const rulePattern = /([^{}@]+)\{([^{}]*)\}/g;
+        for (const match of cleaned.matchAll(rulePattern)) {
+          const selector = match[1]?.trim() ?? "";
+          const body = match[2] ?? "";
+          if (!signalBlue.test(body)) continue;
+          if (allowedPseudo.test(selector)) continue;
+          if (
+            debtOrCapPath.test(relPath) ||
+            debtOrCapKeyword.test(selector) ||
+            debtOrCapKeyword.test(body) ||
+            /(?:debt|cap|budget|limit|owed|loan|overspend|exceeded)/i.test(selector)
+          ) {
+            violations.push(`${relPath}: selector "${selector}" uses var(--blue)`);
+          }
+        }
+        return violations;
+      }
+
+      if (debtOrCapPath.test(relPath)) {
+        violations.push(`${relPath}: debt/cap/budget/limit/loan component uses var(--blue)`);
+        return violations;
+      }
+
+      const lines = source.split("\n");
+      lines.forEach((line, index) => {
+        if (!signalBlue.test(line)) return;
+        const window = lines
+          .slice(Math.max(0, index - 3), Math.min(lines.length, index + 4))
+          .join("\n");
+        if (debtOrCapKeyword.test(window)) {
+          violations.push(`${relPath}:${index + 1}: pairs var(--blue) with debt/cap/limit context`);
+        }
+      });
+      return violations;
+    }
+
+    // Verify the detector catches the recurring Task 1 failure patterns and ignores valid focus/selection uses.
+    expect(
+      findSignalBlueViolations(
+        "components/banking/habit-budgets.tsx",
+        `const HABIT_SWATCH = { habitat: "var(--blue)" };`,
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(
+      findSignalBlueViolations(
+        "components/banking/reports-surface.css",
+        `.budget-figures dd.spendable { color: var(--blue); }\n.budget-habit-link:hover { color: var(--blue); }`,
+      ),
+    ).toHaveLength(2);
+    expect(
+      findSignalBlueViolations(
+        "components/banking/transfer-surface.css",
+        `.banking-shell .transfer-form ::selection { background: var(--blue); }`,
+      ),
+    ).toEqual([]);
+
+    const bankingFiles = walkFiles(
+      join(repoRoot, "components", "banking"),
+      (file) =>
+        /\.(?:ts|tsx|css)$/.test(file) && !/\.test\.(?:ts|tsx)$/.test(file),
+    )
+      .map(toRepoPath)
+      .sort();
+
+    expect(bankingFiles.length).toBeGreaterThan(0);
+
+    const violations = bankingFiles.flatMap((relPath) =>
+      findSignalBlueViolations(relPath, readFileSync(join(repoRoot, relPath), "utf8")),
+    );
+    expect(violations).toEqual([]);
+  });
+
+  it("maintains valid transfer-ledger covered files and strict --drift enforcement", () => {
+    const dir = join(repoRoot, "verification", "transfer-ledger");
+    const coveredPath = join(dir, "covered-files.txt");
+    const syncCommitPath = join(dir, "sync-commit");
+    const checkScriptPath = join(dir, "check.sh");
+
+    expect(existsSync(coveredPath)).toBe(true);
+    expect(existsSync(syncCommitPath)).toBe(true);
+    expect(existsSync(checkScriptPath)).toBe(true);
+
+    const coveredFiles = readFileSync(coveredPath, "utf8")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0 && !line.startsWith("#"));
+    expect(coveredFiles.length).toBeGreaterThan(0);
+
+    for (const file of coveredFiles) {
+      expect(existsSync(join(repoRoot, file)), `covered file missing: ${file}`).toBe(true);
+    }
+
+    const syncCommit = readFileSync(syncCommitPath, "utf8").trim();
+    expect(syncCommit).toMatch(/^[0-9a-f]{40}$/);
+
+    const gitDiff = spawnSync("git", ["diff", "--quiet", syncCommit, "--", ...coveredFiles], {
+      cwd: repoRoot,
+      encoding: "utf8",
+    });
+    expect(gitDiff.status === 0 || gitDiff.status === 1).toBe(true);
+    const hasDrift = gitDiff.status === 1;
+
+    const driftNonStrict = spawnSync("bash", [checkScriptPath, "--drift"], {
+      cwd: repoRoot,
+      encoding: "utf8",
+    });
+    expect(driftNonStrict.status).toBe(0);
+
+    const driftStrict = spawnSync("bash", [checkScriptPath, "--drift", "--strict"], {
+      cwd: repoRoot,
+      encoding: "utf8",
+    });
+    expect(driftStrict.status === 0).toBe(!hasDrift);
   });
 });

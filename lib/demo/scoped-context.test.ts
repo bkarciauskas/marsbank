@@ -6,6 +6,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/demo/route";
+import { agentGuardrailPaths } from "./agent-guardrails";
 import {
   hookInstallPaths,
   installHookKit,
@@ -26,6 +27,8 @@ vi.mock("./restore-sources", () => ({ restoreDemoSources: () => {} }));
 
 // Other test files share the default sandboxes and run in parallel.
 const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "marsbank-scoped-context-"));
+const agentSandbox = fs.mkdtempSync(path.join(os.tmpdir(), "marsbank-scoped-context-agent-"));
+agentGuardrailPaths.root = agentSandbox;
 scopedContextPaths.root = sandbox;
 hookInstallPaths.hooksJson = path.join(sandbox, ".cursor/hooks.json");
 hookInstallPaths.hooksDir = path.join(sandbox, ".cursor/hooks");
@@ -129,6 +132,7 @@ afterEach(async () => {
 
 afterAll(() => {
   fs.rmSync(sandbox, { recursive: true, force: true });
+  fs.rmSync(agentSandbox, { recursive: true, force: true });
 });
 
 describe("Rules that load on demand", () => {
