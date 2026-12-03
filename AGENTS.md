@@ -10,22 +10,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Mars Bank
 
-Demo bank. Six fictional residents, whole model tokens, an in-memory ledger when you run it locally.
+Fictional retail demo bank using whole model tokens (not blockchain assets) and an in-memory local ledger (`DB_POSTGRES_URL` for Postgres).
 
-## Layers
+## Domain judgment
 
-- `lib/money.ts`, `lib/domain.ts`, `lib/ledger.ts` — pure. No React, no database.
-- `lib/server/ledger-repository.ts` — the only file that opens Postgres. Local dev uses the in-memory repository.
-- `app/api/` — route handlers. They check the session and call `getLedgerRepository()`.
-- `lib/store.tsx` — client store. UI reaches the bank with `fetch("/api/...")` from here.
-- `app/` pages and `components/` — render `useBank()`. Leave `lib/server` to route handlers.
-
-## Copy from
-
-- Token math: `lib/money.ts`, `lib/ledger.ts` (`tokens`, `addTokens`, `subtractTokens`, `parseTokenInput`)
-- Route handler: `app/api/transfers/route.ts`
-- Banking page: `app/banking/accounts/page.tsx`
-- Unit test: `lib/money.test.ts`
+- **Two visual worlds:** Public/login uses Orbital Registry (dark graphite/dust, Saira Extra Condensed, square corners); `/banking` uses Search-led Account Desk (light canvas, graphite chrome, Hanken Grotesk, flat cards). Keep it feeling like a credible bank — no sci-fi HUD chrome or fabricated rates/awards.
+- **Color semantics:** In `/banking`, signal blue marks spendable money and positive posted movement only — never loan debt, credit owed, original principal, or credit limits. Oxide is reserved for primary actions and active rail edge.
+- **Ledger semantics:** Posted movement totals are posted lines, not available balances. Ledger available totals sum spendable deposits only (exclude unused credit and loan balances). When a product changes a shared column's meaning, keep the grid and restate the row's words.
+- **Scope & skills:** Leave `/demo` working. For UI changes, verify against a live instance (`.cursor/skills/verify-marsbank/SKILL.md`). For transfer/ledger changes, check `.cursor/skills/transfer-ledger-verification/SKILL.md`. For Figma links/syncs, use `.cursor/skills/design-sync/SKILL.md`.
 
 ## Before you finish
 
@@ -34,10 +26,3 @@ npx tsc --noEmit
 npm run lint
 npm run test
 ```
-
-For a UI change, follow `.cursor/skills/verify-marsbank/SKILL.md`. Leave `/demo` working.
-
-## Figma
-
-`design/figma-map.json` maps routes, component files, and CSS tokens to the Figma file "Mars Bank — Design System". A new page, component file, or custom property needs an entry; `node scripts/design-drift.mjs` lists what's missing. Figma links and design sync requests follow `.cursor/skills/design-sync/SKILL.md`.
-

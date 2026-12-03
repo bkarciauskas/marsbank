@@ -6,50 +6,13 @@ disable-model-invocation: true
 
 # Fix the planted hold
 
-Work from the repository root. Invoke `/tdd`. Read [verify-marsbank](../verify-marsbank/SKILL.md).
+Invoke `/tdd` and read `verify-marsbank/SKILL.md`. Require `node .cursor/skills/demo-pstack/scripts/plant.mjs status` -> `planted` (else tell human to run `/demo-break`). Never merge, push to `main`, or keep the planted `debit`.
 
-Run `node .cursor/skills/demo-pstack/scripts/plant.mjs status`. Require `planted`. Otherwise stop and tell the human to run `/demo-break`.
+Track stages (`canvas`, `tests-red`, `fix`, `tests-green`, `verify`, `pr`) via `node .cursor/skills/demo-pstack/scripts/tracker.mjs init|start|done <id>`, saving the canvas at `canvasPath` after each stage and linking it in chat:
 
-Do not merge. Do not push to `main`. Do not include the planted `debit` in the final tree.
-
-## Tracker
-
-After every stage below, run the tracker command, then save the canvas with the Write tool at `canvasPath` so Cursor compiles it. Link that path in chat.
-
-```bash
-node .cursor/skills/demo-pstack/scripts/tracker.mjs init
-node .cursor/skills/demo-pstack/scripts/tracker.mjs start <id>
-node .cursor/skills/demo-pstack/scripts/tracker.mjs done <id>
-```
-
-Stage ids, in order: `canvas`, `tests-red`, `fix`, `tests-green`, `verify`, `pr`.
-
-## Stages
-
-### canvas
-
-`init`, then `done canvas`. Tell the human to open the canvas beside chat.
-
-### tests-red
-
-`start tests-red`. Follow `/tdd`. Add the file in [failing-tests.md](../demo-pstack/references/failing-tests.md). Do not edit `lib/ledger.ts` yet.
-
-Run `npx vitest run lib/ledger.offset-available.test.ts lib/ledger.test.ts`. Require a red `available` assertion (`1_000_184_220` received, `1_000_174_220` wanted). Then `done tests-red`.
-
-### fix
-
-`start fix`. Run `node .cursor/skills/demo-pstack/scripts/plant.mjs revert`. Require `healthy`. Then `done fix`.
-
-### tests-green
-
-`start tests-green`. Re-run the same vitest command. Require pass. Then `done tests-green`.
-
-### verify
-
-`start verify`. Follow [verify-marsbank](../verify-marsbank/SKILL.md). Drive `transfer`. Require `acc-everyday.available` dropped by `10000`. Then `done verify`.
-
-### pr
-
-`start pr`. Commit only the new test file. Open a ready pull request. Put the verify evidence paths and screenshots in the body. Do not merge. Then `done pr`.
-
-Lead the final reply with the total runtime from the last canvas save.
+1. **canvas:** `init`, then `done canvas`.
+2. **tests-red:** Add `lib/ledger.offset-available.test.ts` asserting `applyTransfer` of `10_000` from `acc-everyday` to `acc-habitat-loan` drops `availableBalance` from `1_000_184_220` to `1_000_174_220` and posts debit+credit legs. Run `npx vitest run lib/ledger.offset-available.test.ts lib/ledger.test.ts` and require a red `available` assertion before editing `lib/ledger.ts`.
+3. **fix:** `node .cursor/skills/demo-pstack/scripts/plant.mjs revert` -> require `healthy`.
+4. **tests-green:** Re-run the same vitest command -> require pass.
+5. **verify:** Run `verify-marsbank` `drive.mjs transfer` -> require `acc-everyday.available` dropped by `10000`.
+6. **pr:** Commit only the new test file, open a ready PR with verify evidence paths/screenshots, do not merge. Lead final reply with total runtime from last canvas save.
