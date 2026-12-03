@@ -1,6 +1,6 @@
 # Reports
 
-Reports is the signed-in view of posted movement. It totals tokens in, tokens out, and internal movement, then groups outgoing tokens by habit and by the account that paid.
+Reports is the signed-in view of posted movement. It totals tokens in, tokens out, and internal movement, then groups outgoing tokens by habit and by the account that paid. A drilled link keeps that summary and adds one card. For `/banking/reports?view=flow&flow=out` the card is headed **Tokens out** and includes **All posted movement**.
 
 ## Sub-features
 
@@ -12,6 +12,7 @@ Reports is the signed-in view of posted movement. It totals tokens in, tokens ou
 ## How to get to it (user POV)
 
 - Choose **Reports** in the Banking sidebar. Reports is not on the mobile tab bar.
+- On `/banking`, under **This sol at a glance**, choose **Posted movement**.
 - Open `/banking/activity` with no search and choose **Posted movement**.
 - Open `/banking/reports` while signed in.
 
@@ -31,5 +32,4 @@ Preconditions:
 ## Gotchas
 
 - Scope the **Reports** click to the navigation named `Banking`. The word also appears in other copy.
-- A drilled link such as `/banking/reports?view=flow&flow=out` replaces the summary with one slice. The drive uses the unsliced page.
 - **Open full ledger** is an entry to Activity. A shot of that ledger does not replace the activity search proof.

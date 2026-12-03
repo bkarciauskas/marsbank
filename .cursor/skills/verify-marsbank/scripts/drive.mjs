@@ -69,6 +69,9 @@ async function capture(page, dir, stem) {
   ensureDir(dir);
   const screenshotPath = join(dir, `${stem}.png`);
   const ariaPath = join(dir, `${stem}.aria.txt`);
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) animation.finish();
+  });
   await page.screenshot({ path: screenshotPath, fullPage: true });
   const aria = await page.locator("body").ariaSnapshot();
   writeFileSync(ariaPath, `${aria}\n`);
