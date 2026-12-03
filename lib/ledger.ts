@@ -3,8 +3,10 @@ import type {
   BankSnapshot,
   CardStatus,
   CreditAccount,
+  DepositAccount,
   OffsetAccount,
   PayIdTransferCommand,
+  Transaction,
   TransferCommand,
   TransferResult,
 } from "./domain";
@@ -13,7 +15,7 @@ import { txnId } from "./ids";
 import type { LoanPosition } from "./loan-projection";
 import { addTokens, subtractTokens, tokens, type TokenAmount } from "./money";
 import { payIdLabel } from "./payid";
-import { solIndex } from "./sol";
+import { latestPostedTime, LEDGER_SOL, solIndex } from "./sol";
 
 /**
  * Risk controls on PayID sends. Only PayID sends leave the resident's register;
@@ -112,6 +114,113 @@ export function creditUtilisation(account: CreditAccount): CreditUtilisation {
         ? Math.round((account.owed * 10_000) / account.limit)
         : 0,
   };
+}
+
+export type CreditSpendEntry = {
+  id: Transaction["id"];
+  description: string;
+  amount: TokenAmount;
+  postedOn: string;
+  /** Share of current-sol spend in basis points (0..10_000), rounded half up. */
+  shareBasisPoints: number;
+};
+
+export type CreditSolSpend = {
+  sol: number;
+  currentSolTotal: TokenAmount;
+  entries: CreditSpendEntry[];
+  earlierTotal: TokenAmount;
+  earlierCount: number;
+};
+
+export function creditSolSpend(
+  transactions: readonly Transaction[],
+  accountId: AccountId,
+): CreditSolSpend {
+  const accountTxns = transactions.filter(
+    (transaction) => transaction.accountId === accountId,
+  );
+  if (accountTxns.length === 0) {
+    return {
+      sol: LEDGER_SOL,
+      currentSolTotal: tokens(0),
+      entries: [],
+      earlierTotal: tokens(0),
+      earlierCount: 0,
+    };
+  }
+
+  const latestPostedAt = latestPostedTime(
+    accountTxns.map((transaction) => transaction.postedOn),
+  );
+  const currentSol = solIndex(latestPostedAt);
+
+  const currentDebits: Transaction[] = [];
+  let currentSolTotal = tokens(0);
+  let earlierTotal = tokens(0);
+  let earlierCount = 0;
+
+  for (const transaction of accountTxns) {
+    if (transaction.direction !== "debit") continue;
+    if (solIndex(Date.parse(transaction.postedOn)) === currentSol) {
+      currentDebits.push(transaction);
+      currentSolTotal = addTokens(currentSolTotal, transaction.amount);
+    } else {
+      earlierTotal = addTokens(earlierTotal, transaction.amount);
+      earlierCount += 1;
+    }
+  }
+
+  currentDebits.sort(
+    (left, right) => Date.parse(right.postedOn) - Date.parse(left.postedOn),
+  );
+
+  const entries: CreditSpendEntry[] = currentDebits.map((transaction) => ({
+    id: transaction.id,
+    description: transaction.description,
+    amount: transaction.amount,
+    postedOn: transaction.postedOn,
+    shareBasisPoints:
+      currentSolTotal > 0
+        ? Math.round((transaction.amount * 10_000) / currentSolTotal)
+        : 0,
+  }));
+
+  return {
+    sol: LEDGER_SOL,
+    currentSolTotal,
+    entries,
+    earlierTotal,
+    earlierCount,
+  };
+}
+
+export function accountCoordinates(
+  account: Pick<Account, "branch" | "number">,
+): string {
+  return `${account.branch} · ${account.number}`;
+}
+
+export function settlementSourceAccount(
+  accounts: readonly Account[],
+  targetAccountId: AccountId,
+  amount?: TokenAmount,
+): DepositAccount | OffsetAccount | undefined {
+  const eligible = accounts.filter(
+    (account): account is DepositAccount | OffsetAccount =>
+      account.id !== targetAccountId &&
+      (account.kind === "transaction" ||
+        account.kind === "savings" ||
+        account.kind === "offset"),
+  );
+  if (eligible.length === 0) return undefined;
+  if (amount === undefined || amount <= 0) return eligible[0];
+  return (
+    eligible.find((account) => availableBalance(account) >= amount) ??
+    eligible.reduce((best, candidate) =>
+      availableBalance(candidate) > availableBalance(best) ? candidate : best,
+    )
+  );
 }
 
 export function displayBalance(account: Account): TokenAmount {

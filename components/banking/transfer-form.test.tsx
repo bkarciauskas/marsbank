@@ -40,6 +40,34 @@ describe("TransferForm", () => {
     expect(screen.getByText("1,000 tokens")).toBeInTheDocument();
   });
 
+  it("prefills an Expedition Credit settlement route including the transfer note", async () => {
+    query =
+      "from=acc-everyday&to=acc-credit&amount=82640&note=Expedition%20Credit%20settlement";
+    render(
+      <BankProvider>
+        <TransferForm />
+      </BankProvider>,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Between my accounts" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByPlaceholderText("0")).toHaveValue("82640");
+    expect(screen.getByPlaceholderText("Optional note")).toHaveValue(
+      "Expedition Credit settlement",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Review route" }));
+
+    expect(screen.getByText("Sol Account")).toBeInTheDocument();
+    expect(screen.getByText("Expedition Credit")).toBeInTheDocument();
+    expect(screen.getByText("82,640 tokens")).toBeInTheDocument();
+    expect(screen.getByText("Expedition Credit settlement")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Send tokens" }));
+    expect(await screen.findByText("Tokens dispatched")).toBeInTheDocument();
+  });
+
   it("prefills the linked destination and drops an amount that is not whole tokens", () => {
     query = "from=acc-everyday&to=acc-reserve&amount=12.5";
     render(

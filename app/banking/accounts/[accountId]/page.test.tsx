@@ -153,6 +153,62 @@ describe("AccountDetailPage", () => {
     expect(
       screen.queryByRole("region", { name: "Offset planner" }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "Card spend and settlement" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("renders credit utilisation, Sol 21 card spend, and settlement actions on Expedition Credit", () => {
+    renderDetail("acc-credit");
+
+    expect(
+      screen.getByRole("meter", { name: "Credit limit used" }),
+    ).toHaveAttribute("aria-valuenow", "82640");
+
+    const settlement = screen.getByRole("region", {
+      name: "Card spend and settlement",
+    });
+    expect(
+      within(settlement).getByText("Valles Lift Transit"),
+    ).toBeInTheDocument();
+    expect(
+      within(settlement).getByRole("link", { name: "Clear balance" }),
+    ).toHaveAttribute(
+      "href",
+      "/banking/transfer?from=acc-everyday&to=acc-credit&amount=82640&note=Expedition%20Credit%20settlement",
+    );
+    expect(
+      within(settlement).getByRole("link", { name: "Pay custom amount" }),
+    ).toHaveAttribute(
+      "href",
+      "/banking/transfer?from=acc-everyday&to=acc-credit&note=Expedition%20Credit%20payment",
+    );
+  });
+
+  it("copies account coordinates across deposit, loan, and credit detail pages", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+
+    const cases: Array<[string, string]> = [
+      ["acc-reserve", "MARS-001 · 2047 1903"],
+      ["acc-habitat-loan", "MARS-001 · 7702 0418"],
+      ["acc-credit", "MARS-001 · •••• 9072"],
+    ];
+
+    for (const [id, expected] of cases) {
+      const view = renderDetail(id);
+      const copyButton = screen.getByRole("button", {
+        name: `Copy account coordinates ${expected}`,
+      });
+      fireEvent.click(copyButton);
+
+      expect(writeText).toHaveBeenCalledWith(expected);
+      expect(await screen.findByText("Copied")).toBeInTheDocument();
+      view.unmount();
+    }
   });
 
   it("explains a missing account on the desk", () => {

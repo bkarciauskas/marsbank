@@ -142,16 +142,20 @@ export function TransferForm() {
   if (!fallbackSource) {
     throw new Error("This register has no account that can send tokens.");
   }
+  const requestedTo = snapshot.accounts.find(
+    (account) => account.id === searchParams.get("to"),
+  );
   const initialSource =
     sources.find((account) => account.id === requestedSource)?.id ??
+    (requestedTo
+      ? sources.find((account) => account.id !== requestedTo.id)?.id
+      : undefined) ??
     fallbackSource.id;
   const initialDestination =
     snapshot.accounts.find((account) => account.id !== initialSource)?.id ??
     fallbackSource.id;
-  const requestedTo = snapshot.accounts.find(
-    (account) => account.id === searchParams.get("to"),
-  );
   const requestedAmount = parseTokenInput(searchParams.get("amount") ?? "");
+  const requestedNote = (searchParams.get("note") ?? "").trim().slice(0, 60);
   const [state, setState] = useState<TransferState>({
     step: "collect",
     destination: requestedTo ? "own" : "payid",
@@ -163,7 +167,7 @@ export function TransferForm() {
       requestedAmount !== null && requestedAmount > 0
         ? String(requestedAmount)
         : "",
-    description: "",
+    description: requestedNote,
   });
 
   const openIncoming = useMemo(

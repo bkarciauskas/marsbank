@@ -1,17 +1,22 @@
 "use client";
 
-import { ArrowLeft, ArrowLeftRight, Copy, Home } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, Check, Copy, Home } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { CreditSettlement } from "@/components/banking/credit-settlement";
 import { CreditUtilisation } from "@/components/banking/credit-utilisation";
 import { LoanOffsetPlanner } from "@/components/banking/loan-offset-planner";
 import { TransactionList } from "@/components/banking/transaction-list";
 import type { Account } from "@/lib/domain";
 import {
+  accountCoordinates,
   availableBalance,
+  creditSolSpend,
   displayBalance,
   loanPosition,
   offsetAccounts,
+  settlementSourceAccount,
 } from "@/lib/ledger";
 import { formatTokens } from "@/lib/money";
 import { useBank } from "@/lib/store";
@@ -32,6 +37,24 @@ function heroFigure(account: Account): { label: string; spendable: boolean } {
 export default function AccountDetailPage() {
   const params = useParams<{ accountId: string }>();
   const { snapshot } = useBank();
+  const [copyState, setCopyState] = useState<{
+    accountId: string;
+    status: "copied" | "failed";
+  } | null>(null);
+  const copyTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimer.current !== null) {
+        window.clearTimeout(copyTimer.current);
+        copyTimer.current = null;
+      }
+    };
+  }, [params.accountId]);
+
+  const copyStatus =
+    copyState?.accountId === params.accountId ? copyState.status : "idle";
+
   const account = snapshot.accounts.find(
     (candidate) => candidate.id === params.accountId,
   );
@@ -49,6 +72,7 @@ export default function AccountDetailPage() {
     );
   }
 
+  const coordinates = accountCoordinates(account);
   const transactions = snapshot.transactions.filter(
     (transaction) => transaction.accountId === account.id,
   );
@@ -62,10 +86,42 @@ export default function AccountDetailPage() {
     account.kind === "loan" ? offsetAccounts(snapshot, account.id) : [];
   const position =
     account.kind === "loan" ? loanPosition(snapshot, account.id) : undefined;
+  const creditSpend =
+    account.kind === "credit"
+      ? creditSolSpend(snapshot.transactions, account.id)
+      : undefined;
+  const creditSource =
+    account.kind === "credit"
+      ? settlementSourceAccount(snapshot.accounts, account.id, account.owed)
+      : undefined;
   const repaymentSource = linkedOffsets[0];
   const figure = heroFigure(account);
   const canSend = account.kind !== "loan";
   const canOpenLoan = account.kind === "offset" && linkedLoan;
+
+  async function copyCoordinates() {
+    if (copyTimer.current !== null) {
+      window.clearTimeout(copyTimer.current);
+      copyTimer.current = null;
+    }
+    const targetAccountId = params.accountId;
+    try {
+      if (!navigator.clipboard?.writeText) {
+        setCopyState({ accountId: targetAccountId, status: "failed" });
+        return;
+      }
+      await navigator.clipboard.writeText(coordinates);
+      setCopyState({ accountId: targetAccountId, status: "copied" });
+      copyTimer.current = window.setTimeout(() => {
+        setCopyState((current) =>
+          current?.accountId === targetAccountId ? null : current,
+        );
+        copyTimer.current = null;
+      }, 2_000);
+    } catch {
+      setCopyState({ accountId: targetAccountId, status: "failed" });
+    }
+  }
 
   return (
     <div className="desk desk-register">
@@ -76,8 +132,29 @@ export default function AccountDetailPage() {
         <div>
           <h1>{account.name}</h1>
           <p>
-            {account.productName} · {account.branch} · {account.number}{" "}
-            <Copy aria-hidden="true" />
+            <span>{account.productName} ·</span>
+            <button
+              aria-label={`Copy account coordinates ${coordinates}`}
+              className="desk-copy-coordinates"
+              onClick={() => void copyCoordinates()}
+              type="button"
+            >
+              <span>{coordinates}</span>
+              {copyStatus === "copied" ? (
+                <Check aria-hidden="true" />
+              ) : (
+                <Copy aria-hidden="true" />
+              )}
+              {copyStatus === "copied" ? (
+                <span className="desk-copy-feedback" role="status">
+                  Copied
+                </span>
+              ) : copyStatus === "failed" ? (
+                <span className="desk-copy-feedback" role="status">
+                  Copy unavailable
+                </span>
+              ) : null}
+            </button>
           </p>
         </div>
         <div
@@ -116,7 +193,18 @@ export default function AccountDetailPage() {
         </div>
       ) : null}
 
-      {account.kind === "credit" ? <CreditUtilisation account={account} /> : null}
+      {account.kind === "credit" ? (
+        <>
+          <CreditUtilisation account={account} />
+          {creditSpend ? (
+            <CreditSettlement
+              account={account}
+              source={creditSource}
+              spend={creditSpend}
+            />
+          ) : null}
+        </>
+      ) : null}
 
       {account.kind === "offset" && linkedLoan ? (
         <section className="desk-card desk-offset-note">

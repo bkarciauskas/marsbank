@@ -86,6 +86,10 @@
         "9:47"
       ]
     },
+    "components/banking/credit-settlement.tsx": {
+      "status": "missing-in-figma",
+      "note": "Current-sol card spend breakdown and quick settlement actions on Expedition Credit detail (MARS-5)."
+    },
     "components/banking/credit-utilisation.tsx": {
       "figma": [
         "2006:2994"
