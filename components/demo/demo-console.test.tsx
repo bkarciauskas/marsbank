@@ -133,6 +133,47 @@ describe("DemoConsole", () => {
     ).toBeInTheDocument();
   });
 
+  it("lists the Design Sync prompts, quick links, and reset commands and copies one", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    render(<DemoConsole />);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Design Sync" }));
+
+    const panel = screen.getByRole("tabpanel", { name: "Design Sync" });
+    expect(
+      within(panel).getByRole("heading", { name: "Design Sync Prompts" }),
+    ).toBeInTheDocument();
+    const linksList = within(panel).getByRole("list", {
+      name: "Design sync quick links",
+    });
+    expect(within(linksList).getAllByRole("link")).toHaveLength(4);
+
+    const card = within(panel).getByRole("listitem", {
+      name: "PayID & transfer limits card",
+    });
+    fireEvent.click(within(card).getByRole("button", { name: /^Copy prompt/ }));
+
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith(
+        expect.stringContaining("node-id=2023-14"),
+      ),
+    );
+    expect(
+      await within(card).findByRole("button", { name: /^Copied prompt/ }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      within(panel).getByRole("button", { name: "Copy reset figma demo" }),
+    );
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith("reset figma demo"),
+    );
+  });
+
   it("resets every walk from the console header", async () => {
     vi.stubGlobal("fetch", mockDemoFetch("debug-mode"));
     render(<DemoConsole />);
