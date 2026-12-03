@@ -106,10 +106,10 @@ export async function POST(request: NextRequest) {
     if (!isDemoScenario(scenario)) {
       return NextResponse.json({ error: "Choose a demo walk." }, { status: 400 });
     }
-    await restoreRegisters();
-    if (isHookKit(scenario)) installHookKit(scenario);
     if (isAgentGuardrailsScenario(scenario)) {
       const output = await withAgentLock(async () => {
+        await restoreRegisters();
+        if (isHookKit(scenario)) installHookKit(scenario);
         plantAgentScenario(scenario);
         return agentGuardrail(scenario);
       });
@@ -120,6 +120,8 @@ export async function POST(request: NextRequest) {
         scenario,
       );
     }
+    await restoreRegisters();
+    if (isHookKit(scenario)) installHookKit(scenario);
     return withScenario(NextResponse.json(demoStatus(scenario)), scenario);
   }
 
@@ -127,8 +129,10 @@ export async function POST(request: NextRequest) {
     if (!isDemoScenario(scenario)) {
       return NextResponse.json({ error: "Choose a demo walk." }, { status: 400 });
     }
-    await restoreRegisters();
-    revertAgentScenario(scenario);
+    await withAgentLock(async () => {
+      await restoreRegisters();
+      revertAgentScenario(scenario);
+    });
     if (isHookKit(scenario)) uninstallHookKit(scenario);
     const next = activeFrom(request) === scenario ? null : activeFrom(request);
     return withScenario(NextResponse.json(demoStatus(next)), next);

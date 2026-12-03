@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  collectInventory,
   compareInventory,
   customPropertiesFromCss,
   renderMarkdown,
@@ -112,5 +113,25 @@ describe("design/figma-map.json", () => {
     ];
     expect(ids.length).toBeGreaterThan(0);
     for (const id of ids) expect(id).toMatch(/^\d+:\d+$/);
+  });
+
+  it("maps every route, component file, and globals.css token with no stale entries", () => {
+    const repoRoot = resolve(".");
+    const raw = collectInventory(repoRoot);
+    const liveInventory = {
+      ...raw,
+      // Ignore the transient demo plant file if agent-guardrails.test.ts runs concurrently.
+      components: raw.components.filter(
+        (file) => file !== "components/demo/planted-ledger-import.tsx",
+      ),
+    };
+    const liveManifest = JSON.parse(
+      readFileSync(resolve("design/figma-map.json"), "utf8"),
+    );
+    const report = compareInventory(liveInventory, liveManifest);
+    expect(
+      report.drift,
+      `${renderMarkdown(report)}\nAdd new routes/components/tokens to design/figma-map.json (e.g. { "status": "missing-in-figma" }) or remove stale entries.`,
+    ).toBe(0);
   });
 });

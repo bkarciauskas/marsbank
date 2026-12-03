@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -10,7 +11,13 @@ import {
   uninstallScopedContext,
 } from "./scoped-context";
 
-const lockPath = path.join(os.tmpdir(), "marsbank-agent-guardrails.lock");
+const defaultLockPath = path.join(os.tmpdir(), "marsbank-agent-guardrails.lock");
+const agentLockContext = new AsyncLocalStorage<string>();
+
+/** Exposed so tests can isolate planted guardrail files inside a temp sandbox. */
+export const agentGuardrailPaths = {
+  root: process.cwd(),
+};
 
 export const agentLintFile = "components/demo/planted-ledger-import.tsx";
 export const agentRouteFile = "app/api/payees/route.ts";
@@ -37,8 +44,18 @@ export function POST() {
 }
 `;
 
-function absolute(relativePath: string): string {
+function repoPath(relativePath: string): string {
   return path.join(process.cwd(), relativePath);
+}
+
+function targetPath(relativePath: string): string {
+  return path.join(agentGuardrailPaths.root, relativePath);
+}
+
+function activeLockPath(): string {
+  return agentGuardrailPaths.root === process.cwd()
+    ? defaultLockPath
+    : path.join(agentGuardrailPaths.root, ".agent-guardrails.lock");
 }
 
 function missing(error: unknown): boolean {
@@ -50,11 +67,19 @@ function missing(error: unknown): boolean {
   );
 }
 
-function readText(relativePath: string): string {
-  return fs.readFileSync(absolute(relativePath), "utf8");
+function readTargetText(relativePath: string): string {
+  return fs.readFileSync(targetPath(relativePath), "utf8");
+}
+
+function readRepoText(relativePath: string): string {
+  return fs.readFileSync(repoPath(relativePath), "utf8");
 }
 
 export async function withAgentLock<T>(fn: () => Promise<T> | T): Promise<T> {
+  const lockPath = activeLockPath();
+  if (agentLockContext.getStore() === lockPath) {
+    return await fn();
+  }
   const started = Date.now();
   let fd: number | null = null;
   while (fd === null) {
@@ -78,7 +103,7 @@ export async function withAgentLock<T>(fn: () => Promise<T> | T): Promise<T> {
     }
   }
   try {
-    return await fn();
+    return await agentLockContext.run(lockPath, () => fn());
   } finally {
     fs.closeSync(fd);
     try {
@@ -90,21 +115,21 @@ export async function withAgentLock<T>(fn: () => Promise<T> | T): Promise<T> {
 }
 
 export function plantAgentLint(): void {
-  const file = absolute(agentLintFile);
+  const file = targetPath(agentLintFile);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, lintSource);
 }
 
 export function revertAgentLint(): void {
   try {
-    fs.unlinkSync(absolute(agentLintFile));
+    fs.unlinkSync(targetPath(agentLintFile));
   } catch (error) {
     if (!missing(error)) throw error;
   }
 }
 
 export function plantAgentVerify(): void {
-  const source = readText(agentAccountsFile);
+  const source = readTargetText(agentAccountsFile);
   if (source.includes(plantedHeading)) return;
   if (!source.includes(healthyHeading)) {
     throw new Error(
@@ -112,29 +137,35 @@ export function plantAgentVerify(): void {
     );
   }
   fs.writeFileSync(
-    absolute(agentAccountsFile),
+    targetPath(agentAccountsFile),
     source.replace(healthyHeading, plantedHeading),
   );
 }
 
 export function revertAgentVerify(): void {
-  const source = readText(agentAccountsFile);
+  let source: string;
+  try {
+    source = readTargetText(agentAccountsFile);
+  } catch (error) {
+    if (missing(error)) return;
+    throw error;
+  }
   if (!source.includes(plantedHeading)) return;
   fs.writeFileSync(
-    absolute(agentAccountsFile),
+    targetPath(agentAccountsFile),
     source.replace(plantedHeading, healthyHeading),
   );
 }
 
 export function plantAgentRoute(): void {
-  const file = absolute(agentRouteFile);
+  const file = targetPath(agentRouteFile);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, routeSource);
 }
 
 export function revertAgentRoute(): void {
   try {
-    fs.unlinkSync(absolute(agentRouteFile));
+    fs.unlinkSync(targetPath(agentRouteFile));
   } catch (error) {
     if (!missing(error)) throw error;
   }
@@ -165,9 +196,10 @@ function runCommand(
   command: string,
   args: string[],
   timeout: number,
+  stdin?: string,
 ): Promise<{ ok: boolean; output: string }> {
   return new Promise((resolve) => {
-    execFile(
+    const child = execFile(
       command,
       args,
       {
@@ -187,15 +219,27 @@ function runCommand(
         });
       },
     );
+    if (stdin !== undefined) {
+      child.stdin?.end(stdin);
+    }
   });
 }
 
 async function lintGuardrail(): Promise<string> {
-  if (!fs.existsSync(absolute(agentLintFile))) {
+  const plantedPath = targetPath(agentLintFile);
+  if (!fs.existsSync(plantedPath)) {
     throw new Error(`Missing planted file ${agentLintFile}.`);
   }
-  const eslint = absolute("node_modules/eslint/bin/eslint.js");
-  const result = await runCommand(process.execPath, [eslint, agentLintFile], 60_000);
+  const eslint = repoPath("node_modules/eslint/bin/eslint.js");
+  const result =
+    agentGuardrailPaths.root === process.cwd()
+      ? await runCommand(process.execPath, [eslint, agentLintFile], 60_000)
+      : await runCommand(
+          process.execPath,
+          [eslint, "--stdin", "--stdin-filename", agentLintFile],
+          60_000,
+          fs.readFileSync(plantedPath, "utf8"),
+        );
   return `$ node ${eslint} ${agentLintFile}\n${result.output}`;
 }
 
@@ -207,20 +251,20 @@ async function verifyGuardrail(): Promise<string> {
       "npm run test:e2e",
     ].join("\n");
   }
-  const script = absolute("e2e/sign-in.mjs");
+  const script = repoPath("e2e/sign-in.mjs");
   const result = await runCommand(process.execPath, [script], 120_000);
   return `$ node e2e/sign-in.mjs\nexit:${result.ok ? 0 : 1}\n${result.output}`;
 }
 
 function finishCommands(): string {
-  const agents = readText("AGENTS.md");
+  const agents = readRepoText("AGENTS.md");
   const match = agents.match(/## Before you finish\s+```bash\n([\s\S]*?)```/);
   return match?.[1]?.trim() || "npx tsc --noEmit\nnpm run lint\nnpm run test";
 }
 
 function routeGuardrail(): string {
-  const planted = readText(agentRouteFile);
-  const golden = readText(goldenRouteFile);
+  const planted = readTargetText(agentRouteFile);
+  const golden = readRepoText(goldenRouteFile);
   const callsRepository = planted.includes("getLedgerRepository");
   const goldenLines = golden
     .split("\n")

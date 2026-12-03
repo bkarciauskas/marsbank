@@ -3,21 +3,13 @@ description: Move MARS Jira tickets to the next stage whenever work progresses
 alwaysApply: true
 ---
 
-# Jira Stage Progression
+# Jira Stage Progression (`MARS`)
 
-When working on a `MARS` Jira issue (`cloudId`: `564eb250-21c1-45d7-81f9-527d6bf705ad`), transition it with `transitionJiraIssue` as work advances.
+`cloudId`: `564eb250-21c1-45d7-81f9-527d6bf705ad`. Live `MARS` workflow has only `To Do` (`11`), `In Progress` (`21`), and `Done` (`31`) — never pass `In Review`.
 
-Live `MARS` workflow defines three statuses: `To Do` (`11`), `In Progress` (`21`), and `Done` (`31`). `MARS` has no `In Review` status; never pass `In Review` to `transitionJiraIssue` on `MARS`.
-
-| Stage | Jira transition (`MARS`) | Comment / linked tracker action |
-| --- | --- | --- |
-| Work begins | `To Do` -> `In Progress` (`21`) | Transition before starting implementation. |
-| PR opens (review) | Stay in `In Progress` (`21`) (or `In Review` if workflow defines it) | Comment the PR URL via `addOrEditJiraIssueComment`. In Cursor Project, coordinator moves task to `For Review`. |
-| PR merges | `In Progress` (or `In Review`) -> `Done` (`31`) | Comment the merged PR URL via `addOrEditJiraIssueComment`. |
-| Kept-open `demo-example` PR | Stay in `In Progress` (`21`) | Never merge, close, or move `#30`, `#31`, `#35`, or any `demo-example` PR to `Done`. |
-
-## Rules
-
-- Always verify transition IDs with `listJiraIssueTransitions` before assuming another project shares `MARS` IDs.
-- If an unmerged non-`demo-example` PR is closed without replacement, move the issue back to `To Do` (`11`) unless `reset-demo-board` dictates otherwise.
-- Project workers have read-only `ListTrackedTasks`; notify the coordinator via `SendToAgent` when the Cursor Project board needs `For Review` or `Done`.
+- **Start work:** transition `To Do` -> `In Progress` (`21`).
+- **PR opens:** stay in `21`, comment PR URL via `addOrEditJiraIssueComment`, notify coordinator via `SendToAgent` to move Project task to `For Review`.
+- **PR merges:** transition -> `Done` (`31`) with merged PR URL comment.
+- **Unmerged non-`demo-example` PR closed:** transition back to `11` (unless `reset-demo-board` applies).
+- **Kept-open `demo-example` PRs (`#30`, `#31`, `#35`):** stay in `21`; never merge, close, or move to `Done`.
+- Verify transition IDs with `listJiraIssueTransitions` on non-`MARS` projects.
