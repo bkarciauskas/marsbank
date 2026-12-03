@@ -27,6 +27,13 @@ drift() {
   sync="$(tr -d '[:space:]' < "$HERE/sync-commit")"
   mapfile -t files < <(grep -v '^#' "$HERE/covered-files.txt" | sed '/^$/d')
   echo "Sync commit: $sync"
+  if ! git -C "$ROOT" cat-file -e "${sync}^{commit}" 2>/dev/null; then
+    echo "Sync commit $sync is not present in this git clone (shallow checkout)."
+    if [[ "$strict" == "1" ]]; then
+      return 1
+    fi
+    return 0
+  fi
   if git -C "$ROOT" diff --quiet "$sync" -- "${files[@]}"; then
     echo "Covered files match the sync commit (working tree included)."
     return 0

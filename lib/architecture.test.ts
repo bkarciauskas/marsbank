@@ -1,6 +1,16 @@
 // @vitest-environment node
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
@@ -282,23 +292,84 @@ describe("architecture and domain invariants", () => {
     const syncCommit = readFileSync(syncCommitPath, "utf8").trim();
     expect(syncCommit).toMatch(/^[0-9a-f]{40}$/);
 
-    const gitDiff = spawnSync("git", ["diff", "--quiet", syncCommit, "--", ...coveredFiles], {
-      cwd: repoRoot,
-      encoding: "utf8",
-    });
-    expect(gitDiff.status === 0 || gitDiff.status === 1).toBe(true);
-    const hasDrift = gitDiff.status === 1;
+    // If the repo clone includes syncCommit (non-shallow), verify check.sh matches git diff.
+    const hasSyncCommit =
+      spawnSync("git", ["cat-file", "-e", `${syncCommit}^{commit}`], {
+        cwd: repoRoot,
+        encoding: "utf8",
+      }).status === 0;
+    if (hasSyncCommit) {
+      const gitDiff = spawnSync(
+        "git",
+        ["diff", "--quiet", syncCommit, "--", ...coveredFiles],
+        { cwd: repoRoot, encoding: "utf8" },
+      );
+      expect(gitDiff.status === 0 || gitDiff.status === 1).toBe(true);
+      const hasDrift = gitDiff.status === 1;
 
-    const driftNonStrict = spawnSync("bash", [checkScriptPath, "--drift"], {
-      cwd: repoRoot,
-      encoding: "utf8",
-    });
-    expect(driftNonStrict.status).toBe(0);
+      const driftNonStrict = spawnSync("bash", [checkScriptPath, "--drift"], {
+        cwd: repoRoot,
+        encoding: "utf8",
+      });
+      expect(driftNonStrict.status).toBe(0);
 
-    const driftStrict = spawnSync("bash", [checkScriptPath, "--drift", "--strict"], {
-      cwd: repoRoot,
-      encoding: "utf8",
-    });
-    expect(driftStrict.status === 0).toBe(!hasDrift);
+      const driftStrict = spawnSync(
+        "bash",
+        [checkScriptPath, "--drift", "--strict"],
+        { cwd: repoRoot, encoding: "utf8" },
+      );
+      expect(driftStrict.status === 0).toBe(!hasDrift);
+    }
+
+    // Always verify both clean (exit 0) and drifted (exit 1) paths in an isolated git repo
+    // so the check is independent of shallow CI checkouts.
+    const scratch = mkdtempSync(join(tmpdir(), "marsbank-drift-strict-"));
+    try {
+      const scratchVerify = join(scratch, "verification", "transfer-ledger");
+      mkdirSync(scratchVerify, { recursive: true });
+      mkdirSync(join(scratch, "lib"), { recursive: true });
+      copyFileSync(checkScriptPath, join(scratchVerify, "check.sh"));
+      writeFileSync(join(scratch, "lib", "ledger.ts"), "export const v = 1;\n");
+      writeFileSync(join(scratchVerify, "covered-files.txt"), "lib/ledger.ts\n");
+
+      const git = (args: string[]) =>
+        spawnSync("git", args, {
+          cwd: scratch,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            GIT_AUTHOR_NAME: "Test",
+            GIT_AUTHOR_EMAIL: "test@marsbank.mars",
+            GIT_COMMITTER_NAME: "Test",
+            GIT_COMMITTER_EMAIL: "test@marsbank.mars",
+          },
+        });
+
+      expect(git(["init"]).status).toBe(0);
+      expect(git(["add", "."]).status).toBe(0);
+      expect(git(["commit", "-m", "init"]).status).toBe(0);
+      const headSha = git(["rev-parse", "HEAD"]).stdout.trim();
+      writeFileSync(join(scratchVerify, "sync-commit"), `${headSha}\n`);
+
+      const scratchCheck = join(scratchVerify, "check.sh");
+      expect(
+        spawnSync("bash", [scratchCheck, "--drift"], { cwd: scratch }).status,
+      ).toBe(0);
+      expect(
+        spawnSync("bash", [scratchCheck, "--drift", "--strict"], { cwd: scratch })
+          .status,
+      ).toBe(0);
+
+      writeFileSync(join(scratch, "lib", "ledger.ts"), "export const v = 2;\n");
+      expect(
+        spawnSync("bash", [scratchCheck, "--drift"], { cwd: scratch }).status,
+      ).toBe(0);
+      expect(
+        spawnSync("bash", [scratchCheck, "--drift", "--strict"], { cwd: scratch })
+          .status,
+      ).toBe(1);
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
   });
 });
