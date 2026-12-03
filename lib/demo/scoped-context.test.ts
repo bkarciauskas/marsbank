@@ -39,8 +39,18 @@ alwaysApply: false
 Keep this file.
 `;
 
+const architectureRule = `---
+description: Mars Bank layers, files to copy, and checks to run before finishing
+alwaysApply: true
+---
+
+# Mars Bank
+
+Token amounts are whole numbers.
+`;
+
 const seeded: Record<string, string> = {
-  ".cursor/rules/architecture.mdc": read(path.join(process.cwd(), ".cursor/rules/architecture.mdc")),
+  ".cursor/rules/architecture.mdc": architectureRule,
   ".cursor/rules/presenter.mdc": presenterRule,
   "AGENTS.md": read(path.join(process.cwd(), "AGENTS.md")),
   "app/api/AGENTS.md": "# app/api\n\nA presenter's own nested file.\n",
