@@ -188,9 +188,14 @@
       "note": "Built on Figma branch sync/request-queue-item; re-resolve IDs after the branch merges."
     },
     "button-leading-icon": {
-      "status": "missing-in-figma",
+      "status": "proposed",
       "source": "app/banking/accounts/[accountId]/page.tsx",
-      "note": "Desk buttons render a leading lucide icon (Send tokens, Open habitat loan); Figma Button 5:4 has only a trailing icon slot."
+      "branch": "UAQF2UFwmoS1qCrXpshqLc",
+      "figma": [
+        "5:4",
+        "2045:212"
+      ],
+      "note": "Leading icon slot + Icon (leading) swap added to Button 5:4 with preview 2045:212 on Figma branch sync/button-leading-icon-demo-20261204-2; re-resolve preview ID after the branch merges."
     }
   },
   "tokens": {
