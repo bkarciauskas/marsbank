@@ -3,6 +3,7 @@ import {
   DESIGN_AGENT_MENTION,
   designSyncLinks,
   designSyncPrompts,
+  FIGMA_BUTTON_COMPONENT_URL,
   FIGMA_DEMO_FRAME_URL,
   FIGMA_FILE_KEY,
   FIGMA_UNAPPROVED_SLOT_URL,
@@ -30,17 +31,31 @@ describe("design sync demo prompts", () => {
 
   it("targets the repeatable Figma frame, button-leading-icon gap, and unmarked slot", () => {
     const byId = Object.fromEntries(
-      designSyncPrompts.map((entry) => [entry.id, entry.prompt]),
+      designSyncPrompts.map((entry) => [entry.id, entry]),
     );
-    expect(byId["figma-to-code-payid-limits"]).toContain(FIGMA_DEMO_FRAME_URL);
-    expect(byId["code-to-figma-button-leading-icon"]).toContain(
+    expect(byId["figma-to-code-payid-limits"]?.prompt).toContain(
+      FIGMA_DEMO_FRAME_URL,
+    );
+    expect(byId["code-to-figma-button-leading-icon"]?.prompt).toContain(
       "button-leading-icon",
     );
-    expect(byId["safety-gate-unmarked-slot"]).toContain(
+    expect(byId["code-to-figma-button-leading-icon"]?.seeIt).toContain(
+      "/banking/accounts/acc-everyday",
+    );
+    expect(byId["code-to-figma-button-leading-icon"]?.seeIt).not.toContain(
+      "/banking/accounts/acc-credit",
+    );
+    expect(byId["safety-gate-unmarked-slot"]?.prompt).toContain(
       FIGMA_UNAPPROVED_SLOT_URL,
     );
     expect(
       designSyncLinks.some((link) => link.href.includes(FIGMA_FILE_KEY)),
+    ).toBe(true);
+    expect(FIGMA_BUTTON_COMPONENT_URL).toBe(
+      "https://www.figma.com/design/WV9rQu1zH0OmIgzkYtaI77?node-id=5-4",
+    );
+    expect(
+      designSyncLinks.some((link) => link.href === FIGMA_BUTTON_COMPONENT_URL),
     ).toBe(true);
   });
 });
