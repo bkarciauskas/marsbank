@@ -4,6 +4,8 @@ export const FIGMA_FILE_KEY = "WV9rQu1zH0OmIgzkYtaI77";
 export const FIGMA_FILE_URL = `https://www.figma.com/design/${FIGMA_FILE_KEY}`;
 export const FIGMA_DEMO_FRAME_ID = "2023:14";
 export const FIGMA_DEMO_FRAME_URL = `${FIGMA_FILE_URL}?node-id=2023-14`;
+export const FIGMA_BUTTON_COMPONENT_ID = "5:4";
+export const FIGMA_BUTTON_COMPONENT_URL = `${FIGMA_FILE_URL}?node-id=5-4`;
 export const FIGMA_UNAPPROVED_SLOT_URL = `${FIGMA_FILE_URL}?node-id=20-1765`;
 export const FIGMA_BASELINE_PR_URL =
   "https://github.com/bkarciauskas/marsbank/pull/58";
@@ -53,6 +55,12 @@ export const designSyncLinks: readonly DesignSyncLink[] = [
     note: "PayID & transfer limits card on Settings (23:2705).",
   },
   {
+    id: "button-component",
+    label: "Button component (5:4)",
+    href: FIGMA_BUTTON_COMPONENT_URL,
+    note: "Leading-icon gap target for Sol Account desk buttons (before & after branch).",
+  },
+  {
     id: "baseline-pr",
     label: "Shipped example (PR #58)",
     href: FIGMA_BASELINE_PR_URL,
@@ -87,7 +95,7 @@ export const designSyncPrompts: readonly DesignSyncPrompt[] = [
     whatHappens:
       "Runs design-drift to confirm button-leading-icon is missing-in-figma, opens a design-sync MARS Task (In Progress), creates a fresh timestamped Figma branch, adds a leading-icon slot + preview to Button 5:4, posts before/after screenshots + branch link in Slack and Jira, and opens a figma-demo proposal PR for design/figma-map.json.",
     seeIt:
-      "Open the posted Figma branch beside Send tokens and Open habitat loan on /banking/accounts/acc-credit.",
+      "Compare Figma Button 5:4 (before and on the posted Figma branch) beside Send tokens and Open habitat loan on Sol Account (/banking/accounts/acc-everyday).",
   },
   {
     id: "safety-gate-unmarked-slot",

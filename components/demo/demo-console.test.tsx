@@ -150,7 +150,13 @@ describe("DemoConsole", () => {
     const linksList = within(panel).getByRole("list", {
       name: "Design sync quick links",
     });
-    expect(within(linksList).getAllByRole("link")).toHaveLength(4);
+    expect(within(linksList).getAllByRole("link")).toHaveLength(5);
+    expect(
+      within(linksList).getByRole("link", { name: /Button component \(5:4\)/ }),
+    ).toHaveAttribute(
+      "href",
+      "https://www.figma.com/design/WV9rQu1zH0OmIgzkYtaI77?node-id=5-4",
+    );
 
     const card = within(panel).getByRole("listitem", {
       name: "PayID & transfer limits card",
