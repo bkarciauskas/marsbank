@@ -19,7 +19,8 @@ describe("design sync demo prompts", () => {
     expect(new Set(designSyncPrompts.map((prompt) => prompt.id)).size).toBe(3);
   });
 
-  it("starts every prompt with @Cursor and keeps live runs off auto-merge", () => {
+  it("starts every prompt with @Mars Bank Crew and keeps live runs off auto-merge", () => {
+    expect(DESIGN_AGENT_MENTION).toBe("@Mars Bank Crew");
     for (const entry of designSyncPrompts) {
       expect(entry.prompt.startsWith(`${DESIGN_AGENT_MENTION} `)).toBe(true);
       if (entry.direction !== "safety-gate") {

@@ -1,5 +1,5 @@
 export const DESIGN_CHANNEL = "#mars-bank-design";
-export const DESIGN_AGENT_MENTION = "@Cursor";
+export const DESIGN_AGENT_MENTION = "@Mars Bank Crew";
 export const FIGMA_FILE_KEY = "WV9rQu1zH0OmIgzkYtaI77";
 export const FIGMA_FILE_URL = `https://www.figma.com/design/${FIGMA_FILE_KEY}`;
 export const FIGMA_DEMO_FRAME_ID = "2023:14";
