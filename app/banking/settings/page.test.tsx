@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { defaultDemoResident } from "@/lib/fixtures";
 import { accountId } from "@/lib/ids";
@@ -73,6 +73,29 @@ describe("SettingsPage", () => {
     );
 
     expect(screen.getByText("MB-104821")).toBeInTheDocument();
+  });
+
+  it("shows PayID & transfer limits between Profile and Appearance", () => {
+    render(
+      <BankProvider>
+        <SettingsPage />
+      </BankProvider>,
+    );
+
+    const card = screen.getByRole("region", { name: "PayID & transfer limits" });
+    expect(within(card).getByText(defaultDemoResident.email)).toBeInTheDocument();
+    expect(within(card).getByText("250,000 tokens")).toBeInTheDocument();
+    expect(within(card).getByText("Over 50,000 tokens")).toBeInTheDocument();
+
+    const headings = screen
+      .getAllByRole("heading", { level: 2 })
+      .map((heading) => heading.textContent);
+    expect(headings).toEqual([
+      "Profile",
+      "PayID & transfer limits",
+      "Appearance",
+      "Shared demo",
+    ]);
   });
 
   it("exposes dark and light appearance controls", () => {
