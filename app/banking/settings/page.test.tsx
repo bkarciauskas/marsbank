@@ -1,9 +1,10 @@
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { defaultDemoResident } from "@/lib/fixtures";
 import { accountId } from "@/lib/ids";
-import { tokens } from "@/lib/money";
+import { SOL_SEND_LIMIT, STEP_UP_THRESHOLD } from "@/lib/ledger";
+import { formatTokens, tokens } from "@/lib/money";
 import { BankProvider, useBank } from "@/lib/store";
 import SettingsPage from "./page";
 
@@ -86,6 +87,25 @@ describe("SettingsPage", () => {
     expect(screen.getByRole("button", { name: "Light" })).toBeInTheDocument();
   });
 
+  it("shows the active resident PayID and transfer limits", () => {
+    render(
+      <BankProvider customerSlug="aaron">
+        <SettingsPage />
+      </BankProvider>,
+    );
+
+    const card = screen.getByRole("region", {
+      name: "PayID & transfer limits",
+    });
+    expect(within(card).getByText("aaron@marsbank.mars")).toBeInTheDocument();
+    expect(
+      within(card).getByText(formatTokens(SOL_SEND_LIMIT)),
+    ).toBeInTheDocument();
+    expect(
+      within(card).getByText(`Over ${formatTokens(STEP_UP_THRESHOLD)}`),
+    ).toBeInTheDocument();
+  });
+
   it("uses desk cards instead of the public register chrome", () => {
     const { container } = render(
       <BankProvider>
@@ -95,7 +115,7 @@ describe("SettingsPage", () => {
 
     expect(container.querySelector(".desk")).not.toBeNull();
     expect(container.querySelectorAll(".desk-card").length).toBeGreaterThanOrEqual(
-      3,
+      4,
     );
     expect(container.querySelector(".desk-primary-action")).not.toBeNull();
     expect(container.querySelector(".page-intro")).toBeNull();

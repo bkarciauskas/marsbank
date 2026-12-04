@@ -104,6 +104,12 @@
         "19:11"
       ]
     },
+    "components/banking/payid-transfer-limits.tsx": {
+      "figma": [
+        "2023:14"
+      ],
+      "note": "Frame 'PayID & transfer limits — Ready for dev' on screen 23:2705."
+    },
     "components/banking/spend-grouping.tsx": {
       "figma": [
         "17:4",

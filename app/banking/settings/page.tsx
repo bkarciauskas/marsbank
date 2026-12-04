@@ -2,6 +2,7 @@
 
 import { RotateCcw } from "lucide-react";
 import { useState } from "react";
+import { PayIdTransferLimits } from "@/components/banking/payid-transfer-limits";
 import { ThemeToggle } from "@/components/brand/theme-toggle";
 import { useBank } from "@/lib/store";
 import "@/components/banking/settings-surface.css";
@@ -50,6 +51,8 @@ export default function SettingsPage() {
           </div>
         </dl>
       </section>
+
+      <PayIdTransferLimits payId={snapshot.customer.email} />
 
       <section className="desk-card">
         <div className="desk-card-heading">
