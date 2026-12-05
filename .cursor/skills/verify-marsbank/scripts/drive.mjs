@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   ensureDir,
   evidenceRoot,
@@ -65,10 +66,21 @@ function parseArgs(argv) {
   return args;
 }
 
+export function settleFiniteAnimations(animations = document.getAnimations()) {
+  for (const animation of animations) {
+    const endTime = animation?.effect?.getComputedTiming?.().endTime;
+    if (typeof endTime === "number" && !Number.isFinite(endTime)) continue;
+    try {
+      animation.finish();
+    } catch {}
+  }
+}
+
 async function capture(page, dir, stem) {
   ensureDir(dir);
   const screenshotPath = join(dir, `${stem}.png`);
   const ariaPath = join(dir, `${stem}.aria.txt`);
+  await page.evaluate(settleFiniteAnimations);
   await page.screenshot({ path: screenshotPath, fullPage: true });
   const aria = await page.locator("body").ariaSnapshot();
   writeFileSync(ariaPath, `${aria}\n`);
@@ -618,56 +630,72 @@ const drivers = {
   settings: driveSettings,
 };
 
-const args = parseArgs(process.argv.slice(2));
-const instance = loadInstance();
-if (!instance) {
-  fail("Drive: no instance file. Launch with scripts/launch.mjs and pass scripts/doctor.mjs first.");
-}
-
-const dir = join(evidenceRoot, instance.runId, args.feature);
-ensureDir(dir);
-
-const browser = await launchChromium({ headless: !args.headed });
-const context = await browser.newContext({
-  viewport: { width: 1440, height: 900 },
-  reducedMotion: "reduce",
-  baseURL: instance.baseUrl,
-  ...(RECORDED[args.feature] ? { recordVideo: { dir, size: { width: 1440, height: 900 } } } : {}),
-});
-const page = await context.newPage();
-const videoPath = RECORDED[args.feature] ? join(dir, RECORDED[args.feature]) : null;
-
-let result;
-let driveError;
-try {
-  result = await drivers[args.feature](page, instance.baseUrl, dir, args.resident);
-} catch (error) {
-  await capture(page, dir, "failure").catch(() => undefined);
-  driveError = error;
-} finally {
-  const video = videoPath ? page.video() : null;
-  await context.close();
-  if (video) {
-    renameSync(await video.path(), videoPath);
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const instance = loadInstance();
+  if (!instance) {
+    fail("Drive: no instance file. Launch with scripts/launch.mjs and pass scripts/doctor.mjs first.");
   }
-  await browser.close();
+
+  const dir = join(evidenceRoot, instance.runId, args.feature);
+  ensureDir(dir);
+
+  const browser = await launchChromium({ headless: !args.headed });
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    reducedMotion: "reduce",
+    baseURL: instance.baseUrl,
+    ...(RECORDED[args.feature] ? { recordVideo: { dir, size: { width: 1440, height: 900 } } } : {}),
+  });
+  const page = await context.newPage();
+  const videoPath = RECORDED[args.feature] ? join(dir, RECORDED[args.feature]) : null;
+
+  let result;
+  let driveError;
+  try {
+    result = await drivers[args.feature](page, instance.baseUrl, dir, args.resident);
+  } catch (error) {
+    await capture(page, dir, "failure").catch(() => undefined);
+    driveError = error;
+  } finally {
+    const video = videoPath ? page.video() : null;
+    await context.close();
+    if (video) {
+      renameSync(await video.path(), videoPath);
+    }
+    await browser.close();
+  }
+
+  if (driveError) {
+    fail(`Drive ${args.feature} failed: ${driveError instanceof Error ? driveError.stack ?? driveError.message : driveError}`);
+  }
+
+  if (videoPath) {
+    result.artifacts.push({ videoPath });
+  }
+
+  const proof = {
+    feature: args.feature,
+    runId: instance.runId,
+    baseUrl: instance.baseUrl,
+    resident: args.resident,
+    startedFrom: "scripts/drive.mjs",
+    ...result,
+  };
+  writeJson(join(dir, "proof.json"), proof);
+  console.log(JSON.stringify({ ok: true, evidenceDir: dir, proof }, null, 2));
 }
 
-if (driveError) {
-  fail(`Drive ${args.feature} failed: ${driveError instanceof Error ? driveError.stack ?? driveError.message : driveError}`);
+function startedAsScript() {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(entry);
+  } catch {
+    return false;
+  }
 }
 
-if (videoPath) {
-  result.artifacts.push({ videoPath });
+if (startedAsScript()) {
+  await main();
 }
-
-const proof = {
-  feature: args.feature,
-  runId: instance.runId,
-  baseUrl: instance.baseUrl,
-  resident: args.resident,
-  startedFrom: "scripts/drive.mjs",
-  ...result,
-};
-writeJson(join(dir, "proof.json"), proof);
-console.log(JSON.stringify({ ok: true, evidenceDir: dir, proof }, null, 2));

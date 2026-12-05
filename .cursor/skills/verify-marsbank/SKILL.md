@@ -7,7 +7,7 @@ description: Drive Mars Bank's web UI on a dedicated local port and prove bankin
 
 Do not treat Vitest component tests as proof of the running app.
 
-- **Fast smoke:** `npm run test:e2e` (isolated port `4173`, proves login + Accounts + incoming bell).
+- **Fast smoke:** `npm run test:e2e` (isolated ports `4173`/`4174`, proves login + Accounts + incoming bell).
 - **Screenshot/evidence harness (isolated port `4317`, `MARSBANK_NEXT_DIST_DIR=.next-verify`):**
   ```bash
   node .cursor/skills/verify-marsbank/scripts/launch.mjs
