@@ -3,7 +3,8 @@ import { execFileSync } from "node:child_process";
 import { cpSync, mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { settleFiniteAnimations } from "./drive.mjs";
 
 const scriptsDir = ".cursor/skills/verify-marsbank/scripts";
 
@@ -39,5 +40,40 @@ describe("verify-marsbank drive commands", () => {
       expect(output).not.toContain(`Unknown feature "${feature}"`);
       expect(output).toContain("no instance file");
     }
+  });
+
+  it("settles finite animations while skipping infinite or failing ones", () => {
+    const finite = {
+      effect: { getComputedTiming: () => ({ endTime: 380 }) },
+      finish: vi.fn(),
+    };
+    const infinite = {
+      effect: { getComputedTiming: () => ({ endTime: Number.POSITIVE_INFINITY }) },
+      finish: vi.fn(),
+    };
+    const failing = {
+      effect: { getComputedTiming: () => ({ endTime: 120 }) },
+      finish: vi.fn(() => {
+        throw new Error("InvalidStateError");
+      }),
+    };
+    const noEffect = {
+      effect: null,
+      finish: vi.fn(),
+    };
+    const afterFailing = {
+      effect: { getComputedTiming: () => ({ endTime: 60 }) },
+      finish: vi.fn(),
+    };
+
+    expect(() =>
+      settleFiniteAnimations([finite, infinite, failing, noEffect, afterFailing]),
+    ).not.toThrow();
+
+    expect(finite.finish).toHaveBeenCalledTimes(1);
+    expect(infinite.finish).not.toHaveBeenCalled();
+    expect(failing.finish).toHaveBeenCalledTimes(1);
+    expect(noEffect.finish).toHaveBeenCalledTimes(1);
+    expect(afterFailing.finish).toHaveBeenCalledTimes(1);
   });
 });
