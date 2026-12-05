@@ -1,4 +1,9 @@
 import type { NextRequest } from "next/server";
+import {
+  demoLedgerFaultFor,
+  type DemoLedgerFault,
+} from "../demo/ledger-faults";
+import { DEMO_SCENARIO_COOKIE, scenarioFromCookie } from "../demo/scenarios";
 import type {
   CardStatus,
   HostedPaymentRequestCommand,
@@ -13,6 +18,14 @@ import { tokens } from "../money";
 export function authenticatedResident(request: NextRequest): string | undefined {
   const slug = request.cookies.get("marsbank-demo-session")?.value;
   return isDemoSlug(slug) ? slug : undefined;
+}
+
+export function demoLedgerFault(
+  request: NextRequest,
+): DemoLedgerFault | undefined {
+  return demoLedgerFaultFor(
+    scenarioFromCookie(request.cookies.get(DEMO_SCENARIO_COOKIE)?.value),
+  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

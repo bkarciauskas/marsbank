@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { HostedTransferCommand } from "../domain";
 import { accountId } from "../ids";
-import { availableBalance } from "../ledger";
+import { availableBalance, displayBalance } from "../ledger";
 import { tokens } from "../money";
 import { createMemoryLedgerRepository } from "./ledger-repository";
 
@@ -112,6 +112,31 @@ describe("shared ledger repository", () => {
     expect(
       results.filter((result) => result.kind === "insufficient-funds"),
     ).toHaveLength(1);
+  });
+
+  it("applies the reserve-settlement-hold demo fault inside the transfer transaction", async () => {
+    const repository = createMemoryLedgerRepository();
+    const result = await repository.transfer(
+      "cameron",
+      "debug-hold-001",
+      moveToReserve(10_000),
+      "reserve-settlement-hold",
+    );
+
+    expect(result.kind).toBe("ok");
+    if (result.kind !== "ok") return;
+    const reserve = result.snapshot.accounts.find(
+      (account) => account.id === "acc-reserve",
+    );
+    expect(reserve && availableBalance(reserve)).toBe(2_001_840_000);
+    expect(reserve && displayBalance(reserve)).toBe(2_001_850_000);
+
+    const replay = await repository.transfer(
+      "cameron",
+      "debug-hold-001",
+      moveToReserve(10_000),
+    );
+    expect(replay).toEqual(result);
   });
 
   it("restores every resident register", async () => {

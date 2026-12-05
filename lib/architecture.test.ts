@@ -14,8 +14,12 @@ import { tmpdir } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
+import {
+  agentRouteFile,
+  isPlantedAgentRouteSource,
+} from "./demo/agent-guardrails";
 import { demoResidents, seedSnapshotForSlug } from "./fixtures";
-import { SOL_SEND_LIMIT, STEP_UP_THRESHOLD } from "./ledger";
+import { PAYID_STEP_UP_THRESHOLD, SOL_SEND_LIMIT } from "./ledger";
 import { parseTokenInput, tokens } from "./money";
 
 const repoRoot = resolve(".");
@@ -34,7 +38,6 @@ function toRepoPath(fullPath: string): string {
 
 const HTTP_METHODS = ["GET", "POST", "PATCH", "PUT", "DELETE"] as const;
 const EXEMPT_API_PREFIXES = ["app/api/session/", "app/api/demo/"];
-const PLANTED_ROUTE_MARKER = 'payee: "planted"';
 
 function bankingApiRoutes(): string[] {
   return walkFiles(join(repoRoot, "app", "api"), (file) =>
@@ -45,10 +48,10 @@ function bankingApiRoutes(): string[] {
       (route) => !EXEMPT_API_PREFIXES.some((prefix) => route.startsWith(prefix)),
     )
     .filter((route) => {
-      if (route !== "app/api/payees/route.ts") return true;
+      if (route !== agentRouteFile) return true;
       try {
-        return !readFileSync(join(repoRoot, route), "utf8").includes(
-          PLANTED_ROUTE_MARKER,
+        return !isPlantedAgentRouteSource(
+          readFileSync(join(repoRoot, route), "utf8"),
         );
       } catch {
         return false;
@@ -131,9 +134,9 @@ describe("architecture and domain invariants", () => {
 
   it("enforces whole-token invariants across seed fixtures and risk thresholds", () => {
     expect(Number.isInteger(SOL_SEND_LIMIT)).toBe(true);
-    expect(Number.isInteger(STEP_UP_THRESHOLD)).toBe(true);
-    expect(SOL_SEND_LIMIT).toBeGreaterThan(STEP_UP_THRESHOLD);
-    expect(STEP_UP_THRESHOLD).toBeGreaterThan(0);
+    expect(Number.isInteger(PAYID_STEP_UP_THRESHOLD)).toBe(true);
+    expect(SOL_SEND_LIMIT).toBeGreaterThan(PAYID_STEP_UP_THRESHOLD);
+    expect(PAYID_STEP_UP_THRESHOLD).toBeGreaterThan(0);
 
     expect(() => tokens(12.5)).toThrow();
     expect(() => tokens(Number.NaN)).toThrow();
@@ -365,6 +368,99 @@ describe("architecture and domain invariants", () => {
       ).toBe(1);
     } finally {
       rmSync(scratch, { recursive: true, force: true });
+    }
+  });
+
+  it("isolates live demo workspaces, demo paths, and demo ledger faults", () => {
+    const demoLibFiles = walkFiles(join(repoRoot, "lib", "demo"), (file) =>
+      file.endsWith(".ts") && !file.endsWith(".test.ts"),
+    )
+      .map(toRepoPath)
+      .sort();
+
+    for (const file of demoLibFiles) {
+      const source = readFileSync(join(repoRoot, file), "utf8");
+      expect(source, `${file} must not branch on process.env.VITEST`).not.toMatch(
+        /\bprocess\.env\.VITEST\b/,
+      );
+      if (file !== "lib/demo/workspace.ts") {
+        expect(source, `${file} must resolve paths via DemoWorkspace, not process.cwd()`).not.toMatch(
+          /\bprocess\.cwd\s*\(/,
+        );
+      }
+    }
+
+    const scopedFiles = ["app", "components", "lib"].flatMap((dir) =>
+      walkFiles(join(repoRoot, dir), (file) => /\.(?:ts|tsx)$/.test(file)),
+    )
+      .map(toRepoPath)
+      .sort();
+
+    const allowedLiveCallers = new Set([
+      "lib/demo/workspace.ts",
+      "app/api/demo/route.ts",
+      "app/api/demo/hook-activity/route.ts",
+    ]);
+
+    for (const file of scopedFiles) {
+      if (file === "lib/architecture.test.ts") continue;
+      const source = readFileSync(join(repoRoot, file), "utf8");
+      if (/\bliveDemoWorkspace\s*\(/.test(source)) {
+        expect(
+          allowedLiveCallers.has(file),
+          `${file} must not call liveDemoWorkspace()`,
+        ).toBe(true);
+      }
+      expect(
+        source,
+        `${file} must not reference removed Vitest demo sandbox paths`,
+      ).not.toMatch(/hooks-vitest|scoped-context-vitest|demo-activity\.test\.jsonl/);
+      if (/\.test\.tsx?$/.test(file)) {
+        expect(
+          source,
+          `${file} must test demoHandlers with a sandbox workspace, not import a demo route`,
+        ).not.toMatch(/from\s+["']@\/app\/api\/demo(?:\/[^"']*)?\/route["']/);
+        if (file.startsWith("app/api/demo/")) {
+          expect(
+            source,
+            `${file} must test demoHandlers with a sandbox workspace, not import ./route`,
+          ).not.toMatch(/from\s+["']\.\.?\/route["']/);
+        }
+      }
+    }
+
+    const demoRoutes = walkFiles(join(repoRoot, "app", "api", "demo"), (file) =>
+      /[\\/]route\.ts$/.test(file),
+    )
+      .map(toRepoPath)
+      .sort();
+    const allowedRouteExports = new Set<string>([
+      ...HTTP_METHODS,
+      "dynamic",
+      "revalidate",
+      "runtime",
+      "preferredRegion",
+      "maxDuration",
+    ]);
+    for (const route of demoRoutes) {
+      const source = readFileSync(join(repoRoot, route), "utf8");
+      for (const match of source.matchAll(
+        /^export\s+(?:async\s+)?(?:function|const)\s+(\w+)/gm,
+      )) {
+        const exported = match[1] ?? "";
+        expect(
+          allowedRouteExports.has(exported),
+          `${route} may only export HTTP handlers or route config, found ${exported}`,
+        ).toBe(true);
+      }
+    }
+
+    for (const pureBanking of ["lib/ledger.ts", "lib/shared-ledger.ts"]) {
+      const source = readFileSync(join(repoRoot, pureBanking), "utf8");
+      expect(
+        source,
+        `${pureBanking} must stay free of lib/demo imports`,
+      ).not.toMatch(/from\s+["']\.\/demo\//);
     }
   });
 });

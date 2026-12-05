@@ -4,7 +4,9 @@ import type {
   CardStatus,
   CreditAccount,
   OffsetAccount,
+  PayIdCredit,
   PayIdTransferCommand,
+  Transaction,
   TransferCommand,
   TransferResult,
 } from "./domain";
@@ -16,10 +18,16 @@ import { payIdLabel } from "./payid";
 import { solIndex } from "./sol";
 
 export const SOL_SEND_LIMIT = tokens(250_000);
-export const STEP_UP_THRESHOLD = tokens(50_000);
+export const PAYID_STEP_UP_THRESHOLD = tokens(50_000);
 
 export function needsStepUp(amount: TokenAmount): boolean {
-  return amount > STEP_UP_THRESHOLD;
+  return amount > PAYID_STEP_UP_THRESHOLD;
+}
+
+export function isPayIdCredit(
+  transaction: Transaction,
+): transaction is PayIdCredit {
+  return transaction.direction === "credit" && transaction.payee !== undefined;
 }
 
 export function sentThisSol(snapshot: BankSnapshot, now: Date): TokenAmount {
@@ -303,29 +311,27 @@ export function applyIncomingResidentTransfer(
   }
 
   const credited = credit(destination, amount);
+  const received: PayIdCredit = {
+    id: txnId(`${requestId}-in`),
+    accountId: destination.id,
+    postedOn: now.toISOString(),
+    description: description.trim() || `Transfer from ${senderName}`,
+    amount,
+    direction: "credit",
+    payee: {
+      scheme: "payid",
+      id: senderEmail,
+      displayName: senderName,
+      institution: "Mars Bank",
+    },
+  };
   return {
     ...snapshot,
     revision: snapshot.revision + 1,
     accounts: snapshot.accounts.map((account) =>
       account.id === credited.id ? credited : account,
     ),
-    transactions: [
-      {
-        id: txnId(`${requestId}-in`),
-        accountId: destination.id,
-        postedOn: now.toISOString(),
-        description: description.trim() || `Transfer from ${senderName}`,
-        amount,
-        direction: "credit",
-        payee: {
-          scheme: "payid",
-          id: senderEmail,
-          displayName: senderName,
-          institution: "Mars Bank",
-        },
-      },
-      ...snapshot.transactions,
-    ],
+    transactions: [received, ...snapshot.transactions],
   };
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import type { ReadThrough } from "./notifications";
+import type { LastReadPostedOn } from "./notifications";
 
 const storagePrefix = "marsbank-incoming-read:";
 const changeEvent = "marsbank-incoming-read";
@@ -21,20 +21,20 @@ function subscribe(onChange: () => void): () => void {
 
 export function useIncomingRead(
   residentEmail: string,
-): [ReadThrough, (next: ReadThrough) => void] {
+): [LastReadPostedOn, (next: LastReadPostedOn) => void] {
   const key = incomingReadKey(residentEmail);
   const readThrough = useSyncExternalStore(
     subscribe,
     () => window.localStorage.getItem(key),
     () => null,
   );
-  const setReadThrough = useCallback(
-    (next: ReadThrough) => {
+  const setLastReadPostedOn = useCallback(
+    (next: LastReadPostedOn) => {
       if (next === null) window.localStorage.removeItem(key);
       else window.localStorage.setItem(key, next);
       window.dispatchEvent(new Event(changeEvent));
     },
     [key],
   );
-  return [readThrough, setReadThrough];
+  return [readThrough, setLastReadPostedOn];
 }

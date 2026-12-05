@@ -15,7 +15,7 @@ import {
   needsStepUp,
   SOL_SEND_LIMIT,
   solSendRemaining,
-  STEP_UP_THRESHOLD,
+  PAYID_STEP_UP_THRESHOLD,
 } from "@/lib/ledger";
 import { formatTokens, parseTokenInput, type TokenAmount } from "@/lib/money";
 import { openIncomingRequests, outgoingRequests } from "@/lib/notifications";
@@ -88,7 +88,7 @@ const errorMessages = {
   "unknown-request": "That payment request is no longer on your register.",
   "request-not-open": "That payment request has already been settled.",
   "sol-limit": `That send passes your ${formatTokens(SOL_SEND_LIMIT)} PayID limit for this sol. Lower the amount or send next sol.`,
-  "step-up-required": `Confirm the send on the review step. Sends above ${formatTokens(STEP_UP_THRESHOLD)} need it.`,
+  "step-up-required": `Confirm the send on the review step. Sends above ${formatTokens(PAYID_STEP_UP_THRESHOLD)} need it.`,
   network: "The shared register could not be reached. Try sending again.",
 } as const satisfies Record<PaymentRequestFailure["kind"], string>;
 
@@ -518,7 +518,7 @@ export function TransferForm() {
                           I confirm sending {formatTokens(request.amount)} to{" "}
                           {request.requesterName}.
                           <small>
-                            Sends above {formatTokens(STEP_UP_THRESHOLD)} need
+                            Sends above {formatTokens(PAYID_STEP_UP_THRESHOLD)} need
                             this check.
                           </small>
                         </span>
@@ -670,7 +670,7 @@ export function TransferForm() {
                 I confirm sending {formatTokens(stepUp.amount)} to{" "}
                 {stepUp.payee.displayName}.
                 <small>
-                  Sends above {formatTokens(STEP_UP_THRESHOLD)} need this check.
+                  Sends above {formatTokens(PAYID_STEP_UP_THRESHOLD)} need this check.
                 </small>
               </span>
             </label>

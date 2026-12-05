@@ -1,5 +1,6 @@
 import type { BankSnapshot, PaymentRequest } from "./domain";
 import type { TxnId } from "./ids";
+import { isPayIdCredit } from "./ledger";
 import type { TokenAmount } from "./money";
 
 export type IncomingTransfer = {
@@ -11,41 +12,41 @@ export type IncomingTransfer = {
   description: string;
 };
 
-export type ReadThrough = string | null;
+export type LastReadPostedOn = string | null;
 
 export function incomingTransfers(snapshot: BankSnapshot): IncomingTransfer[] {
   return snapshot.transactions
-    .filter((txn) => txn.direction === "credit" && txn.payee !== undefined)
-    .map((txn) => ({
-      id: txn.id,
-      postedOn: txn.postedOn,
-      amount: txn.amount,
-      senderName: txn.payee?.displayName ?? "",
-      senderEmail: txn.payee?.id ?? "",
-      description: txn.description,
+    .filter(isPayIdCredit)
+    .map(({ id, postedOn, amount, description, payee: sender }) => ({
+      id,
+      postedOn,
+      amount,
+      senderName: sender.displayName,
+      senderEmail: sender.id,
+      description,
     }))
     .sort((left, right) => right.postedOn.localeCompare(left.postedOn));
 }
 
 export function isUnread(
   transfer: IncomingTransfer,
-  readThrough: ReadThrough,
+  readThrough: LastReadPostedOn,
 ): boolean {
   return readThrough === null || transfer.postedOn > readThrough;
 }
 
 export function unreadCount(
   feed: readonly IncomingTransfer[],
-  readThrough: ReadThrough,
+  readThrough: LastReadPostedOn,
 ): number {
   return feed.filter((transfer) => isUnread(transfer, readThrough)).length;
 }
 
 export function markAllRead(
   feed: readonly IncomingTransfer[],
-  readThrough: ReadThrough,
-): ReadThrough {
-  const newest = feed.reduce<ReadThrough>(
+  readThrough: LastReadPostedOn,
+): LastReadPostedOn {
+  const newest = feed.reduce<LastReadPostedOn>(
     (latest, transfer) =>
       latest === null || transfer.postedOn > latest ? transfer.postedOn : latest,
     null,
@@ -77,7 +78,7 @@ export function outgoingRequests(snapshot: BankSnapshot): PaymentRequest[] {
 
 export function bellBadgeCount(
   feed: readonly IncomingTransfer[],
-  readThrough: ReadThrough,
+  readThrough: LastReadPostedOn,
   openRequests: readonly PaymentRequest[],
 ): number {
   return unreadCount(feed, readThrough) + openRequests.length;

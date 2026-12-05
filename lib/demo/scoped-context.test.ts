@@ -4,32 +4,27 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { NextRequest } from "next/server";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { POST } from "@/app/api/demo/route";
-import { agentGuardrailPaths } from "./agent-guardrails";
-import {
-  hookInstallPaths,
-  installHookKit,
-  uninstallAllHookKits,
-} from "./install-hooks";
+import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { demoHandlers } from "@/app/api/demo/handlers";
+import { demoConsole } from "@/lib/server/demo-console";
+import { agentLintFile } from "./agent-guardrails";
+import { installHookKit, uninstallAllHookKits } from "./install-hooks";
+import { restoreDemoSources } from "./restore-sources";
 import { agentGuardrailsScenarios } from "./scenarios";
 import {
   fileRules,
   installScopedContext,
   nestedAgents,
   scopedContextFiles,
-  scopedContextPaths,
   uninstallScopedContext,
 } from "./scoped-context";
+import { inRepo, inTree, sandboxDemoWorkspace } from "./workspace";
 
-vi.mock("./restore-sources", () => ({ restoreDemoSources: () => {} }));
-
-const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "marsbank-scoped-context-"));
-const agentSandbox = fs.mkdtempSync(path.join(os.tmpdir(), "marsbank-scoped-context-agent-"));
-agentGuardrailPaths.root = agentSandbox;
-scopedContextPaths.root = sandbox;
-hookInstallPaths.hooksJson = path.join(sandbox, ".cursor/hooks.json");
-hookInstallPaths.hooksDir = path.join(sandbox, ".cursor/hooks");
+const sandbox = fs.mkdtempSync(
+  path.join(os.tmpdir(), "marsbank-scoped-context-"),
+);
+const workspace = sandboxDemoWorkspace(sandbox);
+const demo = demoHandlers(demoConsole(workspace));
 
 const presenterRule = `---
 description: A presenter's own rule
@@ -53,10 +48,10 @@ Token amounts are whole numbers.
 const seeded: Record<string, string> = {
   ".cursor/rules/architecture.mdc": architectureRule,
   ".cursor/rules/presenter.mdc": presenterRule,
-  "AGENTS.md": read(path.join(process.cwd(), "AGENTS.md")),
+  "AGENTS.md": read(inRepo(workspace, "AGENTS.md")),
   "app/api/AGENTS.md": "# app/api\n\nA presenter's own nested file.\n",
   "components/banking/account-list.tsx": read(
-    path.join(process.cwd(), "components/banking/account-list.tsx"),
+    inRepo(workspace, "components/banking/account-list.tsx"),
   ),
 };
 
@@ -65,7 +60,7 @@ function read(file: string): string {
 }
 
 function post(body: unknown) {
-  return POST(
+  return demo.act(
     new NextRequest("http://localhost/api/demo", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -98,7 +93,9 @@ function frontmatter(source: string): Record<string, string> {
 }
 
 function promptFile(id: string): string {
-  const card = agentGuardrailsScenarios.find((scenario) => scenario.id === "agent-rules");
+  const card = agentGuardrailsScenarios.find(
+    (scenario) => scenario.id === "agent-rules",
+  );
   const prompt = card?.prompts.find((block) => block.id === id)?.prompt ?? "";
   return prompt.match(/\b[\w/-]+\.tsx?\b/)?.[0] ?? "";
 }
@@ -112,17 +109,19 @@ let before: Record<string, string>;
 
 beforeEach(() => {
   for (const [file, source] of Object.entries(seeded)) {
-    fs.mkdirSync(path.dirname(path.join(sandbox, file)), { recursive: true });
-    fs.writeFileSync(path.join(sandbox, file), source);
+    const dest = inTree(workspace, file);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, source);
   }
-  installHookKit("hooks");
-  installHookKit("agent-autopilot");
+  restoreDemoSources(workspace);
+  installHookKit(workspace, "hooks");
+  installHookKit(workspace, "agent-autopilot");
   before = snapshot();
 });
 
 afterEach(async () => {
   await post({ action: "reset-all" });
-  uninstallAllHookKits();
+  uninstallAllHookKits(workspace);
   for (const entry of fs.readdirSync(sandbox)) {
     fs.rmSync(path.join(sandbox, entry), { recursive: true, force: true });
   }
@@ -130,14 +129,17 @@ afterEach(async () => {
 
 afterAll(() => {
   fs.rmSync(sandbox, { recursive: true, force: true });
-  fs.rmSync(agentSandbox, { recursive: true, force: true });
 });
 
 describe("Rules that load on demand", () => {
   it("Setup adds exactly the two rules and the nested AGENTS.md, and a second Setup changes nothing", async () => {
-    expect((await post({ action: "setup", scenario: "agent-rules" })).status).toBe(200);
+    expect((await post({ action: "setup", scenario: "agent-rules" })).status).toBe(
+      200,
+    );
     const once = snapshot();
-    expect(Object.keys(once).sort()).toEqual([...Object.keys(before), ...installed].sort());
+    expect(Object.keys(once).sort()).toEqual(
+      [...Object.keys(before), ...installed].sort(),
+    );
     for (const [file, source] of Object.entries(before)) {
       expect(once[file]).toBe(source);
     }
@@ -147,12 +149,12 @@ describe("Rules that load on demand", () => {
   });
 
   it("installing twice and removing twice leave the tree as it was", () => {
-    installScopedContext();
+    installScopedContext(workspace);
     const once = snapshot();
-    installScopedContext();
+    installScopedContext(workspace);
     expect(snapshot()).toEqual(once);
-    uninstallScopedContext();
-    uninstallScopedContext();
+    uninstallScopedContext(workspace);
+    uninstallScopedContext(workspace);
     expect(snapshot()).toEqual(before);
   });
 
@@ -177,11 +179,18 @@ describe("Rules that load on demand", () => {
   it("Reset all and staging another card remove the installed files too", async () => {
     const withoutHooks = (tree: Record<string, string>) =>
       Object.fromEntries(
-        Object.entries(tree).filter(([file]) => !file.startsWith(".cursor/hooks")),
+        Object.entries(tree).filter(
+          ([file]) => !file.startsWith(".cursor/hooks"),
+        ),
       );
+    const withoutLintPlant = (tree: Record<string, string>) =>
+      Object.fromEntries(
+        Object.entries(tree).filter(([file]) => file !== agentLintFile),
+      );
+
     await post({ action: "setup", scenario: "agent-rules" });
     await post({ action: "setup", scenario: "agent-lint" });
-    expect(snapshot()).toEqual(before);
+    expect(withoutLintPlant(snapshot())).toEqual(before);
 
     await post({ action: "setup", scenario: "agent-rules" });
     await post({ action: "reset-all" });
@@ -194,8 +203,13 @@ describe("Rules that load on demand", () => {
     for (const file of installed) expect(body.guardrail.output).toContain(file);
 
     for (const rule of fileRules) {
-      const meta = frontmatter(read(path.join(sandbox, `.cursor/rules/${rule.name}.mdc`)));
-      expect(meta).toEqual({ globs: rule.globs.join(","), alwaysApply: "false" });
+      const meta = frontmatter(
+        read(inTree(workspace, `.cursor/rules/${rule.name}.mdc`)),
+      );
+      expect(meta).toEqual({
+        globs: rule.globs.join(","),
+        alwaysApply: "false",
+      });
     }
 
     const api = promptFile("api-edit");

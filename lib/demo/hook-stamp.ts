@@ -1,26 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
+import { inTree, type DemoWorkspace } from "./workspace";
 
-export const hookStampPath = path.join(
-  process.cwd(),
-  ".cursor",
-  "hooks",
-  ".edited-files",
-);
-
-export function clearHookStamp(): void {
-  try {
-    fs.unlinkSync(hookStampPath);
-  } catch (error) {
-    if (isMissingPath(error)) return;
-  }
+export function hookStampFile(workspace: DemoWorkspace): string {
+  return inTree(workspace, path.join(".cursor", "hooks", ".edited-files"));
 }
 
-function isMissingPath(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    error.code === "ENOENT"
-  );
+export function clearHookStamp(workspace: DemoWorkspace): void {
+  fs.rmSync(hookStampFile(workspace), { force: true });
 }

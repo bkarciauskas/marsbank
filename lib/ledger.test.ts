@@ -17,7 +17,7 @@ import {
   setCardStatus,
   SOL_SEND_LIMIT,
   solSendRemaining,
-  STEP_UP_THRESHOLD,
+  PAYID_STEP_UP_THRESHOLD,
 } from "./ledger";
 import { tokens } from "./money";
 
@@ -277,10 +277,10 @@ describe("PayID send limits", () => {
   it("requires step-up confirmation above the threshold", () => {
     const seed = structuredClone(seedSnapshot);
 
-    expect(sendToCursor(seed, STEP_UP_THRESHOLD + 1, morning, false)).toEqual({
+    expect(sendToCursor(seed, PAYID_STEP_UP_THRESHOLD + 1, morning, false)).toEqual({
       kind: "step-up-required",
     });
-    expect(sendToCursor(seed, STEP_UP_THRESHOLD + 1, morning, true).kind).toBe(
+    expect(sendToCursor(seed, PAYID_STEP_UP_THRESHOLD + 1, morning, true).kind).toBe(
       "ok",
     );
   });
@@ -288,8 +288,8 @@ describe("PayID send limits", () => {
   it("skips step-up at or below the threshold", () => {
     const seed = structuredClone(seedSnapshot);
 
-    expect(needsStepUp(STEP_UP_THRESHOLD)).toBe(false);
-    expect(sendToCursor(seed, STEP_UP_THRESHOLD, morning, false).kind).toBe(
+    expect(needsStepUp(PAYID_STEP_UP_THRESHOLD)).toBe(false);
+    expect(sendToCursor(seed, PAYID_STEP_UP_THRESHOLD, morning, false).kind).toBe(
       "ok",
     );
     expect(sendToCursor(seed, 2_500, morning, false).kind).toBe("ok");

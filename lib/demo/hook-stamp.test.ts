@@ -1,21 +1,33 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import { clearHookStamp, hookStampPath } from "./hook-stamp";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { clearHookStamp, hookStampFile } from "./hook-stamp";
+import { sandboxDemoWorkspace } from "./workspace";
+
+const sandbox = fs.mkdtempSync(
+  path.join(os.tmpdir(), "marsbank-hook-stamp-test-"),
+);
+const workspace = sandboxDemoWorkspace(sandbox);
 
 describe("hook stamp", () => {
   afterEach(() => {
-    clearHookStamp();
+    clearHookStamp(workspace);
+  });
+
+  afterAll(() => {
+    fs.rmSync(sandbox, { recursive: true, force: true });
   });
 
   it("removes the edited-files stamp when present", () => {
-    fs.mkdirSync(path.dirname(hookStampPath), { recursive: true });
-    fs.writeFileSync(hookStampPath, "components/banking/transfer-form.tsx\n");
-    clearHookStamp();
-    expect(fs.existsSync(hookStampPath)).toBe(false);
+    const file = hookStampFile(workspace);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, "components/banking/transfer-form.tsx\n");
+    clearHookStamp(workspace);
+    expect(fs.existsSync(file)).toBe(false);
   });
 
   it("ignores a missing stamp", () => {
-    expect(() => clearHookStamp()).not.toThrow();
+    expect(() => clearHookStamp(workspace)).not.toThrow();
   });
 });

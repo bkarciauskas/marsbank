@@ -8,7 +8,6 @@ import type {
   PaymentRequestFailure,
   TransferResult,
 } from "./domain";
-import { holdReserveAvailable } from "./demo/reserve-hold";
 import type { DemoResident } from "./fixtures";
 import type { PaymentRequestId } from "./ids";
 import { applyIncomingResidentTransfer, applyPayIdTransfer, applyTransfer } from "./ledger";
@@ -24,7 +23,6 @@ export type SharedTransferResult =
 
 export function applySharedTransfer({
   command,
-  holdReserve = false,
   now,
   recipient,
   recipientResident,
@@ -32,7 +30,6 @@ export function applySharedTransfer({
   sender,
 }: {
   command: HostedTransferCommand;
-  holdReserve?: boolean;
   now: Date;
   recipient?: BankSnapshot;
   recipientResident?: DemoResident;
@@ -48,21 +45,17 @@ export function applySharedTransfer({
     return senderResult;
   }
 
-  const senderSnapshot = holdReserve
-    ? holdReserveAvailable(sender, senderResult.snapshot)
-    : senderResult.snapshot;
-
   if (
     command.kind !== "payid" ||
     !recipient ||
     !recipientResident
   ) {
-    return { kind: "ok", sender: senderSnapshot };
+    return { kind: "ok", sender: senderResult.snapshot };
   }
 
   return {
     kind: "ok",
-    sender: senderSnapshot,
+    sender: senderResult.snapshot,
     recipient: applyIncomingResidentTransfer(
       recipient,
       {
@@ -160,7 +153,6 @@ export function applyCreatePaymentRequest({
 
 export function applyApprovePaymentRequest({
   command,
-  holdReserve = false,
   now,
   payer,
   payerSlug,
@@ -168,7 +160,6 @@ export function applyApprovePaymentRequest({
   requesterResident,
 }: {
   command: ApprovePaymentRequestCommand;
-  holdReserve?: boolean;
   now: Date;
   payer: BankSnapshot;
   payerSlug: string;
@@ -202,7 +193,6 @@ export function applyApprovePaymentRequest({
         stepUpConfirmed: command.stepUpConfirmed,
       },
     },
-    holdReserve,
     now,
     recipient: requester,
     recipientResident: requesterResident,
