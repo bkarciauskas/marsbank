@@ -22,10 +22,8 @@ import {
   uninstallScopedContext,
 } from "./scoped-context";
 
-// Reset runs `git checkout`; parallel test files would collide on .git/index.lock.
 vi.mock("./restore-sources", () => ({ restoreDemoSources: () => {} }));
 
-// Other test files share the default sandboxes and run in parallel.
 const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "marsbank-scoped-context-"));
 const agentSandbox = fs.mkdtempSync(path.join(os.tmpdir(), "marsbank-scoped-context-agent-"));
 agentGuardrailPaths.root = agentSandbox;

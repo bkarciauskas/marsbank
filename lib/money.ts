@@ -11,7 +11,6 @@ export function formatTokens(amount: TokenAmount): string {
   return `${groupTokens(amount)} tokens`;
 }
 
-/** Bare grouped figure, for columns that already carry the MT unit in their header. */
 export function groupTokens(amount: TokenAmount): string {
   return new Intl.NumberFormat("en-AU").format(amount);
 }

@@ -10,9 +10,7 @@ describe("hook activity route", () => {
   afterEach(() => {
     try {
       fs.unlinkSync(hookActivityPath);
-    } catch {
-      // optional
-    }
+    } catch {}
   });
 
   it("returns recorded hook events", async () => {

@@ -159,9 +159,7 @@ export function DemoConsole() {
           await fetch("/api/demo/hook-activity", { cache: "no-store" }),
         );
         if (!cancelled) setHookLog(entries);
-      } catch {
-        // Keep the last good log while the agent is mid-run.
-      }
+      } catch {}
     }
     void loadLog();
     const timer = window.setInterval(() => {

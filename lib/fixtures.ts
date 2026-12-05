@@ -4,7 +4,6 @@ import { tokens } from "./money";
 
 const BILLION = 1_000_000_000;
 
-/** Seed each deposit so every demo resident is a token billionaire. */
 function fortune(base: number, billions = 1): number {
   return billions * BILLION + base;
 }

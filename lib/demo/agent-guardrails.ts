@@ -14,7 +14,6 @@ import {
 const defaultLockPath = path.join(os.tmpdir(), "marsbank-agent-guardrails.lock");
 const agentLockContext = new AsyncLocalStorage<string>();
 
-/** Exposed so tests can isolate planted guardrail files inside a temp sandbox. */
 export const agentGuardrailPaths = {
   root: process.cwd(),
 };

@@ -11,13 +11,8 @@ export type IncomingTransfer = {
   description: string;
 };
 
-/** ISO `postedOn` of the newest incoming transfer the resident has read. */
 export type ReadThrough = string | null;
 
-/**
- * Credits another resident posted to this register, newest first. Only
- * `applyIncomingResidentTransfer` writes a credit that carries a payee.
- */
 export function incomingTransfers(snapshot: BankSnapshot): IncomingTransfer[] {
   return snapshot.transactions
     .filter((txn) => txn.direction === "credit" && txn.payee !== undefined)
@@ -46,7 +41,6 @@ export function unreadCount(
   return feed.filter((transfer) => isUnread(transfer, readThrough)).length;
 }
 
-/** Never moves backwards, so a stale feed cannot un-read a newer credit. */
 export function markAllRead(
   feed: readonly IncomingTransfer[],
   readThrough: ReadThrough,

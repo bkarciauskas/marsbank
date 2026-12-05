@@ -2976,7 +2976,6 @@ html[data-theme="light"] .survey-select-list li.is-active {
   }
 }
 
-/* Account desk — the authenticated surface, light in both themes */
 .banking-shell {
   --desk-canvas: #f2f3f5;
   --desk-sheet: #ffffff;
@@ -3032,7 +3031,6 @@ html[data-theme="light"] .survey-select-list li.is-active {
   outline-offset: 2px;
 }
 
-/* Top bar */
 .banking-shell .bank-topbar {
   display: flex;
   min-height: 60px;
@@ -3117,8 +3115,6 @@ html[data-theme="light"] .survey-select-list li.is-active {
   gap: 6px;
 }
 
-/* PRODUCT.md requires the demo status to stay legible on every authenticated
-   view, so this rides the chrome rather than a dismissible banner. */
 .desk-demo-flag {
   margin-right: 6px;
   border: 1px solid #3c4448;
@@ -3406,7 +3402,6 @@ a.desk-demo-flag:focus-visible {
   width: 16px;
 }
 
-/* Icon rail */
 .banking-shell .bank-sidebar {
   position: sticky;
   top: 60px;
@@ -3497,7 +3492,6 @@ a.desk-demo-flag:focus-visible {
   width: 18px;
 }
 
-/* Stage */
 .banking-shell .bank-stage {
   min-width: 0;
   background: var(--desk-canvas);
@@ -3510,8 +3504,6 @@ a.desk-demo-flag:focus-visible {
   padding: 30px 32px 64px;
 }
 
-/* A movement register is three sparse tracks, so extra width only pushes the
-   amount away from its description. It stops short of the ledger measure. */
 .banking-shell .desk-register {
   width: min(var(--desk-measure-register), 100%);
   margin-inline: auto;
@@ -3697,7 +3689,6 @@ a.desk-demo-flag:focus-visible {
   background: var(--desk-rule);
 }
 
-/* Debt is ink, never signal. A sliver of owing stays visible at 4px. */
 .desk-utilisation-track span {
   min-width: 4px;
   border-radius: 9999px;
@@ -3896,7 +3887,6 @@ button.desk-primary-action {
   background: var(--desk-shade);
 }
 
-/* Cards */
 .desk-card {
   overflow: hidden;
   border: 1px solid var(--desk-rule);
@@ -3905,7 +3895,6 @@ button.desk-primary-action {
   animation: desk-settle 380ms cubic-bezier(0.22, 0.68, 0.32, 1) both;
 }
 
-/* The ledger settles into place in reading order, once, on arrival. */
 .desk-card:nth-of-type(2) {
   animation-delay: 60ms;
 }
@@ -3930,8 +3919,6 @@ button.desk-primary-action {
   }
 }
 
-/* The comp stacks full-width panels under the ledger; the sol summary continues
-   that column rather than splitting it. */
 .desk-columns {
   display: grid;
   gap: 20px;
@@ -3999,7 +3986,6 @@ button.desk-primary-action {
   width: 16px;
 }
 
-/* Account table */
 .banking-shell .account-list {
   border: 0;
 }
@@ -4070,8 +4056,6 @@ button.desk-primary-action {
   display: none;
 }
 
-/* A loan or credit line puts a different quantity under a shared header, so its
-   own words stay on screen at every width. */
 .banking-shell .account-value small.is-restated {
   display: block;
   margin-bottom: 1px;
@@ -4139,7 +4123,6 @@ button.desk-primary-action {
   color: var(--blue);
 }
 
-/* Movements */
 .desk-movements {
   margin: 0;
   padding: 0;
@@ -4201,7 +4184,6 @@ button.desk-primary-action {
   color: var(--blue);
 }
 
-/* Sol glance */
 .desk-glance {
   display: grid;
   margin: 0;
@@ -4256,7 +4238,6 @@ button.desk-primary-action {
   line-height: 1.5;
 }
 
-/* Inherited banking surfaces riding the desk tokens */
 .banking-shell .bank-section {
   margin-top: 20px;
   border: 1px solid var(--desk-rule);
@@ -4473,8 +4454,6 @@ button.desk-primary-action {
     text-transform: uppercase;
   }
 
-  /* Spans in a row: name, coordinates, available, held, total. Narrow widths keep
-     the available figure and drop the two that support it. */
   .banking-shell .account-value:nth-of-type(4),
   .banking-shell .account-value.total {
     display: none;

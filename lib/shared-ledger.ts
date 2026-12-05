@@ -48,7 +48,6 @@ export function applySharedTransfer({
     return senderResult;
   }
 
-  // Debug-mode walk: Reserve posts to current but available stays put.
   const senderSnapshot = holdReserve
     ? holdReserveAvailable(sender, senderResult.snapshot)
     : senderResult.snapshot;

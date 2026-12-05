@@ -15,18 +15,6 @@ import { addTokens, subtractTokens, tokens, type TokenAmount } from "./money";
 import { payIdLabel } from "./payid";
 import { solIndex } from "./sol";
 
-/**
- * Risk controls on PayID sends. Only PayID sends leave the resident's register;
- * moves between a resident's own accounts are not limited.
- *
- * - SOL_SEND_LIMIT: 250,000 tokens of PayID sends per sol, about five of the
- *   seeded 48,000-token payrolls. Everyday sends fit; a hijacked session cannot
- *   drain a billion-token register in one sol.
- * - STEP_UP_THRESHOLD: a send above 50,000 tokens (about one payroll) needs an
- *   explicit confirmation on the review step. The ledger rejects it without one.
- *
- * A sol is one earth-day rolling over at 00:00 UTC (`solIndex` in lib/sol.ts).
- */
 export const SOL_SEND_LIMIT = tokens(250_000);
 export const STEP_UP_THRESHOLD = tokens(50_000);
 
@@ -59,7 +47,6 @@ export type RegisterPosition = {
   net: TokenAmount;
 };
 
-/** Deposit balances against habitat-loan remaining and credit owing. */
 export function registerPosition(accounts: readonly Account[]): RegisterPosition {
   let onHand = tokens(0);
   let owing = tokens(0);
@@ -98,7 +85,6 @@ export type CreditUtilisation = {
   owed: TokenAmount;
   available: TokenAmount;
   limit: TokenAmount;
-  /** Share of the limit owed, in hundredths of a percent, rounded half up. */
   basisPoints: number;
 };
 

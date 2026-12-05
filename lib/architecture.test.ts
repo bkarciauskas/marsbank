@@ -45,7 +45,6 @@ function bankingApiRoutes(): string[] {
       (route) => !EXEMPT_API_PREFIXES.some((prefix) => route.startsWith(prefix)),
     )
     .filter((route) => {
-      // Ignore the transient demo plant file if agent-guardrails.test.ts is running concurrently.
       if (route !== "app/api/payees/route.ts") return true;
       try {
         return !readFileSync(join(repoRoot, route), "utf8").includes(
@@ -233,7 +232,6 @@ describe("architecture and domain invariants", () => {
       return violations;
     }
 
-    // Verify the detector catches the recurring Task 1 failure patterns and ignores valid focus/selection uses.
     expect(
       findSignalBlueViolations(
         "components/banking/habit-budgets.tsx",
@@ -292,7 +290,6 @@ describe("architecture and domain invariants", () => {
     const syncCommit = readFileSync(syncCommitPath, "utf8").trim();
     expect(syncCommit).toMatch(/^[0-9a-f]{40}$/);
 
-    // If the repo clone includes syncCommit (non-shallow), verify check.sh matches git diff.
     const hasSyncCommit =
       spawnSync("git", ["cat-file", "-e", `${syncCommit}^{commit}`], {
         cwd: repoRoot,
@@ -321,8 +318,6 @@ describe("architecture and domain invariants", () => {
       expect(driftStrict.status === 0).toBe(!hasDrift);
     }
 
-    // Always verify both clean (exit 0) and drifted (exit 1) paths in an isolated git repo
-    // so the check is independent of shallow CI checkouts.
     const scratch = mkdtempSync(join(tmpdir(), "marsbank-drift-strict-"));
     try {
       const scratchVerify = join(scratch, "verification", "transfer-ledger");

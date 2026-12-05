@@ -1,6 +1,5 @@
 import { spawnSync } from "node:child_process";
 
-/** Files the Cursor Hooks walk edits; Reset/Setup restore these from HEAD. */
 export const demoSourceFiles = [
   "components/banking/transfer-form.tsx",
   "components/banking/transfer-form.test.tsx",

@@ -19,7 +19,6 @@ function subscribe(onChange: () => void): () => void {
   };
 }
 
-/** Per-resident read marker for the incoming-transfer bell, kept in this browser. */
 export function useIncomingRead(
   residentEmail: string,
 ): [ReadThrough, (next: ReadThrough) => void] {

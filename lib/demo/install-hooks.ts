@@ -4,11 +4,6 @@ import path from "node:path";
 type HookEntry = { command: string } & Record<string, unknown>;
 type HooksConfig = { version: number; hooks: Record<string, HookEntry[]> };
 
-/**
- * Hook kits Setup merges into `.cursor/hooks.json`. A kit owns the entries
- * whose `command` appears in its staged hooks.json, and nothing else, so kits
- * and hand-written hooks coexist.
- */
 export const hookKits = {
   hooks: {
     dir: "demo/cursor-hooks",
@@ -29,13 +24,10 @@ export const hookKits = {
 
 export type HookKitId = keyof typeof hookKits;
 
-// Vitest must not touch live Cursor hooks — stop-hook `npm test` would uninstall
-// the presenter kit mid-walk (same pattern as hook-activity.jsonl).
 const installHome = process.env.VITEST
   ? path.join(process.cwd(), ".cursor", "hooks-vitest")
   : path.join(process.cwd(), ".cursor");
 
-/** Exposed for tests that assert the Vitest sandbox paths. */
 export const hookInstallPaths = {
   hooksJson: path.join(installHome, "hooks.json"),
   hooksDir: path.join(installHome, "hooks"),
@@ -121,8 +113,6 @@ export function installHookKit(id: HookKitId): void {
 
 export function uninstallHookKit(id: HookKitId): void {
   // Clear hooks.json first so a Cursor reload cannot re-attach deleted scripts.
-  // Staging kit omits failClosed so a mid-session Reset cannot brick Write/Shell
-  // if Cursor still has the old config in memory while scripts are removed.
   if (hookKitInstalled(id)) writeInstalled(withoutKit(readInstalled(), id));
   for (const file of hookKits[id].scripts) {
     try {

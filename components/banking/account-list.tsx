@@ -37,11 +37,6 @@ function registerValues(account: Account, accounts: Account[]) {
   }
 }
 
-/**
- * Column headers read Available / Held / Total. A loan and a credit line put
- * different quantities in those slots, so each row states its own words and only
- * genuinely spendable money is plotted in signal blue.
- */
 function columnLabels(account: Account): {
   available: string;
   held: string;

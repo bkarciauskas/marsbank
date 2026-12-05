@@ -65,7 +65,6 @@ export const scopedContextFiles: readonly ScopedContextFile[] = [
   },
 ];
 
-// Vitest must not write live rules: they would load into the agent running the tests.
 export const scopedContextPaths = {
   root: process.env.VITEST
     ? path.join(process.cwd(), ".cursor", "scoped-context-vitest")

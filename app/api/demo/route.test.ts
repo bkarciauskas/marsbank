@@ -68,14 +68,10 @@ describe("demo route", () => {
     uninstallAllHookKits();
     try {
       fs.unlinkSync(hookStampPath);
-    } catch {
-      // stamp is optional
-    }
+    } catch {}
     try {
       fs.unlinkSync(hookActivityPath);
-    } catch {
-      // activity log is optional
-    }
+    } catch {}
   });
 
   afterAll(() => {

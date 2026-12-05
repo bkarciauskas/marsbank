@@ -1,8 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 
-// Vitest clears this path in teardown; keep the live demo log separate so
-// `npm test` from the stop hook does not wipe presenter-visible events.
 export const hookActivityPath = path.join(
   process.cwd(),
   ".cursor",
