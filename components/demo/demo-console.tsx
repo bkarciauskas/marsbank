@@ -98,12 +98,17 @@ async function readStatus(response: Response): Promise<DemoStatus> {
   return payload;
 }
 
-async function readHookLog(response: Response): Promise<HookActivityEntry[]> {
-  const payload: unknown = await response.json();
-  if (!response.ok || !isHookActivityPayload(payload)) {
-    throw new Error("Could not read the hooks activity log.");
+async function fetchHookLog(): Promise<HookActivityEntry[] | null> {
+  try {
+    const response = await fetch("/api/demo/hook-activity", {
+      cache: "no-store",
+    });
+    const payload: unknown = await response.json();
+    if (!response.ok || !isHookActivityPayload(payload)) return null;
+    return payload.entries;
+  } catch {
+    return null;
   }
-  return payload.entries;
 }
 
 function formatClock(iso: string): string {
@@ -154,14 +159,8 @@ export function DemoConsole() {
     if (tab !== "hooks") return;
     let cancelled = false;
     async function loadLog() {
-      try {
-        const entries = await readHookLog(
-          await fetch("/api/demo/hook-activity", { cache: "no-store" }),
-        );
-        if (!cancelled) setHookLog(entries);
-      } catch {
-        // Keep the last good log while the agent is mid-run.
-      }
+      const entries = await fetchHookLog();
+      if (!cancelled && entries !== null) setHookLog(entries);
     }
     void loadLog();
     const timer = window.setInterval(() => {

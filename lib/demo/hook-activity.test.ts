@@ -1,21 +1,33 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
 import {
   clearHookActivity,
-  hookActivityPath,
+  hookActivityFile,
   readHookActivity,
 } from "./hook-activity";
+import { sandboxDemoWorkspace } from "./workspace";
+
+const sandbox = fs.mkdtempSync(
+  path.join(os.tmpdir(), "marsbank-hook-activity-test-"),
+);
+const workspace = sandboxDemoWorkspace(sandbox);
 
 describe("hook activity", () => {
   afterEach(() => {
-    clearHookActivity();
+    clearHookActivity(workspace);
+  });
+
+  afterAll(() => {
+    fs.rmSync(sandbox, { recursive: true, force: true });
   });
 
   it("reads appended jsonl entries and clears them", () => {
-    fs.mkdirSync(path.dirname(hookActivityPath), { recursive: true });
+    const file = hookActivityFile(workspace);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(
-      hookActivityPath,
+      file,
       `${JSON.stringify({
         at: "2026-09-02T03:00:00.000Z",
         event: "afterFileEdit",
@@ -28,7 +40,7 @@ describe("hook activity", () => {
       })}\n`,
     );
 
-    expect(readHookActivity()).toEqual([
+    expect(readHookActivity(workspace)).toEqual([
       {
         at: "2026-09-02T03:00:00.000Z",
         event: "afterFileEdit",
@@ -42,22 +54,23 @@ describe("hook activity", () => {
       },
     ]);
 
-    clearHookActivity();
-    expect(fs.existsSync(hookActivityPath)).toBe(false);
-    expect(readHookActivity()).toEqual([]);
+    clearHookActivity(workspace);
+    expect(fs.existsSync(file)).toBe(false);
+    expect(readHookActivity(workspace)).toEqual([]);
   });
 
   it("skips malformed lines", () => {
-    fs.mkdirSync(path.dirname(hookActivityPath), { recursive: true });
+    const file = hookActivityFile(workspace);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(
-      hookActivityPath,
+      file,
       `not-json\n${JSON.stringify({
         at: "2026-09-02T03:00:00.000Z",
         event: "stop",
         detail: "ok",
       })}\n`,
     );
-    expect(readHookActivity()).toEqual([
+    expect(readHookActivity(workspace)).toEqual([
       {
         at: "2026-09-02T03:00:00.000Z",
         event: "stop",

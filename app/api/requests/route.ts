@@ -1,11 +1,8 @@
 import { type NextRequest, NextResponse } from "next/server";
-import {
-  DEMO_SCENARIO_COOKIE,
-  scenarioFromCookie,
-} from "@/lib/demo/scenarios";
 import { getLedgerRepository } from "@/lib/server/ledger-repository";
 import {
   authenticatedResident,
+  demoLedgerFault,
   parsePaymentRequestCommand,
 } from "@/lib/server/request";
 
@@ -36,11 +33,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const result = await getLedgerRepository().paymentRequest(slug, command, {
-    holdReserve:
-      scenarioFromCookie(request.cookies.get(DEMO_SCENARIO_COOKIE)?.value) ===
-      "debug-mode",
-  });
+  const result = await getLedgerRepository().paymentRequest(
+    slug,
+    command,
+    demoLedgerFault(request),
+  );
   return NextResponse.json(result, {
     status: result.kind === "ok" ? 200 : 409,
   });

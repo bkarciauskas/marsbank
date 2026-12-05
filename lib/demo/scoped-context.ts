@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { inTree, type DemoWorkspace } from "./workspace";
 
 export type FileRule = {
   name: string;
@@ -65,35 +66,25 @@ export const scopedContextFiles: readonly ScopedContextFile[] = [
   },
 ];
 
-// Vitest must not write live rules: they would load into the agent running the tests.
-export const scopedContextPaths = {
-  root: process.env.VITEST
-    ? path.join(process.cwd(), ".cursor", "scoped-context-vitest")
-    : process.cwd(),
-};
-
-function absolute(file: ScopedContextFile): string {
-  return path.join(scopedContextPaths.root, file.path);
-}
-
-export function installScopedContext(): void {
+export function installScopedContext(workspace: DemoWorkspace): void {
   for (const file of scopedContextFiles) {
-    fs.mkdirSync(path.dirname(absolute(file)), { recursive: true });
-    fs.writeFileSync(absolute(file), file.source);
+    const dest = inTree(workspace, file.path);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, file.source);
   }
 }
 
-export function uninstallScopedContext(): void {
+export function uninstallScopedContext(workspace: DemoWorkspace): void {
   for (const file of scopedContextFiles) {
-    fs.rmSync(absolute(file), { force: true });
+    fs.rmSync(inTree(workspace, file.path), { force: true });
   }
 }
 
-export function scopedContextGuardrail(): string {
+export function scopedContextGuardrail(workspace: DemoWorkspace): string {
   return scopedContextFiles
     .flatMap((file) => [
       `$ cat ${file.path}`,
-      fs.readFileSync(absolute(file), "utf8").trim(),
+      fs.readFileSync(inTree(workspace, file.path), "utf8").trim(),
       "",
     ])
     .join("\n")

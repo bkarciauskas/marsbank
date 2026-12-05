@@ -72,6 +72,11 @@ export type Transaction = {
   payee?: ResolvedPayId;
 };
 
+export type PayIdCredit = Transaction & {
+  direction: "credit";
+  payee: ResolvedPayId;
+};
+
 export type PayIdScheme = "cursor" | "payid";
 
 export type ResolvedPayId = {

@@ -8,7 +8,7 @@ import {
   needsStepUp,
   SOL_SEND_LIMIT,
   solSendRemaining,
-  STEP_UP_THRESHOLD,
+  PAYID_STEP_UP_THRESHOLD,
 } from "@/lib/ledger";
 import { formatTokens } from "@/lib/money";
 import {
@@ -36,7 +36,7 @@ function bellErrorMessage(kind: PaymentRequestFailure["kind"]): string {
     case "sol-limit":
       return `Passes your ${formatTokens(SOL_SEND_LIMIT)} PayID limit for this sol.`;
     case "step-up-required":
-      return `Confirm sends above ${formatTokens(STEP_UP_THRESHOLD)}.`;
+      return `Confirm sends above ${formatTokens(PAYID_STEP_UP_THRESHOLD)}.`;
     case "insufficient-funds":
       return "Insufficient available tokens in Sol Account.";
     case "credit-limit":

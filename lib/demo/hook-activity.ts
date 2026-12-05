@@ -1,14 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-
-// Vitest clears this path in teardown; keep the live demo log separate so
-// `npm test` from the stop hook does not wipe presenter-visible events.
-export const hookActivityPath = path.join(
-  process.cwd(),
-  ".cursor",
-  "hooks",
-  process.env.VITEST ? "demo-activity.test.jsonl" : "demo-activity.jsonl",
-);
+import { inTree, type DemoWorkspace } from "./workspace";
 
 export type HookActivityEntry = {
   at: string;
@@ -17,17 +9,17 @@ export type HookActivityEntry = {
   ok?: boolean;
 };
 
-export function clearHookActivity(): void {
-  try {
-    fs.unlinkSync(hookActivityPath);
-  } catch (error) {
-    if (isMissingPath(error)) return;
-  }
+export function hookActivityFile(workspace: DemoWorkspace): string {
+  return inTree(workspace, path.join(".cursor", "hooks", "demo-activity.jsonl"));
 }
 
-export function readHookActivity(): HookActivityEntry[] {
+export function clearHookActivity(workspace: DemoWorkspace): void {
+  fs.rmSync(hookActivityFile(workspace), { force: true });
+}
+
+export function readHookActivity(workspace: DemoWorkspace): HookActivityEntry[] {
   try {
-    const raw = fs.readFileSync(hookActivityPath, "utf8");
+    const raw = fs.readFileSync(hookActivityFile(workspace), "utf8");
     return raw
       .split("\n")
       .filter(Boolean)

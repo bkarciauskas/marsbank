@@ -1,4 +1,8 @@
 import postgres from "postgres";
+import {
+  applyDemoLedgerFault,
+  type DemoLedgerFault,
+} from "../demo/ledger-faults";
 import type {
   BankSnapshot,
   CardStatus,
@@ -23,11 +27,8 @@ import {
   applyDeclinePaymentRequest,
   applySharedTransfer,
   type SharedPaymentRequestResult,
+  type SharedTransferResult,
 } from "../shared-ledger";
-
-export type TransferOptions = {
-  holdReserve?: boolean;
-};
 
 export type LedgerRepository = {
   getRegister: (slug: string) => Promise<BankSnapshot>;
@@ -35,12 +36,12 @@ export type LedgerRepository = {
     slug: string,
     requestId: string,
     command: HostedTransferCommand,
-    options?: TransferOptions,
+    demoFault?: DemoLedgerFault,
   ) => Promise<TransferResult>;
   paymentRequest: (
     slug: string,
     command: HostedPaymentRequestCommand,
-    options?: TransferOptions,
+    demoFault?: DemoLedgerFault,
   ) => Promise<PaymentRequestResult>;
   updateCardStatus: (
     slug: string,
@@ -93,13 +94,33 @@ function counterpartySlugForAction(
   return existing.payerSlug === slug ? existing.requesterSlug : undefined;
 }
 
+function committedWithFault(
+  demoFault: DemoLedgerFault | undefined,
+  before: BankSnapshot,
+  after: BankSnapshot,
+): BankSnapshot {
+  return demoFault ? applyDemoLedgerFault(demoFault, before, after) : after;
+}
+
+function executeTransferStep(
+  input: Parameters<typeof applySharedTransfer>[0],
+  demoFault: DemoLedgerFault | undefined,
+): SharedTransferResult {
+  const result = applySharedTransfer(input);
+  if (result.kind !== "ok") return result;
+  return {
+    ...result,
+    sender: committedWithFault(demoFault, input.sender, result.sender),
+  };
+}
+
 function executePaymentRequestStep({
   actor,
   actorResident,
   command,
   counterparty,
   counterpartyResident,
-  holdReserve,
+  demoFault,
   now,
 }: {
   actor: BankSnapshot;
@@ -107,7 +128,7 @@ function executePaymentRequestStep({
   command: HostedPaymentRequestCommand;
   counterparty: BankSnapshot;
   counterpartyResident: DemoResident;
-  holdReserve?: boolean;
+  demoFault?: DemoLedgerFault;
   now: Date;
 }): SharedPaymentRequestResult {
   switch (command.action) {
@@ -122,16 +143,21 @@ function executePaymentRequestStep({
         requester: actor,
         requesterResident: actorResident,
       });
-    case "approve":
-      return applyApprovePaymentRequest({
+    case "approve": {
+      const result = applyApprovePaymentRequest({
         command: command.command,
-        holdReserve,
         now,
         payer: actor,
         payerSlug: actorResident.slug,
         requester: counterparty,
         requesterResident: counterpartyResident,
       });
+      if (result.kind !== "ok") return result;
+      return {
+        ...result,
+        actor: committedWithFault(demoFault, actor, result.actor),
+      };
+    }
     case "decline":
       return applyDeclinePaymentRequest({
         command: command.command,
@@ -182,7 +208,7 @@ class MemoryLedgerRepository implements LedgerRepository {
     slug: string,
     requestId: string,
     command: HostedTransferCommand,
-    options?: TransferOptions,
+    demoFault?: DemoLedgerFault,
   ): Promise<TransferResult> {
     return this.exclusive(() => {
       const prior = this.processed.get(requestId);
@@ -198,15 +224,17 @@ class MemoryLedgerRepository implements LedgerRepository {
         ? demoResidentBySlug(targetSlug)
         : undefined;
       const target = targetSlug ? this.registers.get(targetSlug) : undefined;
-      const result = applySharedTransfer({
-        command,
-        holdReserve: options?.holdReserve,
-        now: new Date(),
-        recipient: target,
-        recipientResident: targetResident,
-        requestId,
-        sender,
-      });
+      const result = executeTransferStep(
+        {
+          command,
+          now: new Date(),
+          recipient: target,
+          recipientResident: targetResident,
+          requestId,
+          sender,
+        },
+        demoFault,
+      );
       const response: TransferResult =
         result.kind === "ok"
           ? { kind: "ok", snapshot: result.sender }
@@ -239,7 +267,7 @@ class MemoryLedgerRepository implements LedgerRepository {
   paymentRequest(
     slug: string,
     command: HostedPaymentRequestCommand,
-    options?: TransferOptions,
+    demoFault?: DemoLedgerFault,
   ): Promise<PaymentRequestResult> {
     return this.exclusive(() => {
       const actorResident = demoResidentBySlug(slug);
@@ -287,7 +315,7 @@ class MemoryLedgerRepository implements LedgerRepository {
         command,
         counterparty,
         counterpartyResident: targetResident,
-        holdReserve: options?.holdReserve,
+        demoFault,
         now: new Date(),
       });
 
@@ -349,7 +377,7 @@ class PostgresLedgerRepository implements LedgerRepository {
     slug: string,
     requestId: string,
     command: HostedTransferCommand,
-    options?: TransferOptions,
+    demoFault?: DemoLedgerFault,
   ): Promise<TransferResult> {
     await this.ensureSeeded();
     return this.sql.begin(async (transaction) => {
@@ -391,17 +419,19 @@ class PostgresLedgerRepository implements LedgerRepository {
       const target = targetSlug
         ? rows.find((row) => row.resident_slug === targetSlug)?.snapshot
         : undefined;
-      const result = applySharedTransfer({
-        command,
-        holdReserve: options?.holdReserve,
-        now: new Date(),
-        recipient: target,
-        recipientResident: targetSlug
-          ? demoResidentBySlug(targetSlug)
-          : undefined,
-        requestId,
-        sender,
-      });
+      const result = executeTransferStep(
+        {
+          command,
+          now: new Date(),
+          recipient: target,
+          recipientResident: targetSlug
+            ? demoResidentBySlug(targetSlug)
+            : undefined,
+          requestId,
+          sender,
+        },
+        demoFault,
+      );
       const response: TransferResult =
         result.kind === "ok"
           ? { kind: "ok", snapshot: result.sender }
@@ -463,7 +493,7 @@ class PostgresLedgerRepository implements LedgerRepository {
   async paymentRequest(
     slug: string,
     command: HostedPaymentRequestCommand,
-    options?: TransferOptions,
+    demoFault?: DemoLedgerFault,
   ): Promise<PaymentRequestResult> {
     const actorResident = demoResidentBySlug(slug);
     if (!actorResident) {
@@ -544,7 +574,7 @@ class PostgresLedgerRepository implements LedgerRepository {
         command,
         counterparty,
         counterpartyResident: targetResident,
-        holdReserve: options?.holdReserve,
+        demoFault,
         now: new Date(),
       });
 

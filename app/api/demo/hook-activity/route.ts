@@ -1,6 +1,9 @@
-import { NextResponse } from "next/server";
-import { readHookActivity } from "@/lib/demo/hook-activity";
+import { liveDemoWorkspace } from "@/lib/demo/workspace";
+import { demoConsole } from "@/lib/server/demo-console";
+import { demoHandlers } from "../handlers";
 
-export async function GET() {
-  return NextResponse.json({ entries: readHookActivity() });
+const demo = demoHandlers(demoConsole(liveDemoWorkspace()));
+
+export function GET() {
+  return demo.hookActivity();
 }

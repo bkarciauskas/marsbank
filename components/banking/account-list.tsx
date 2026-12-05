@@ -37,23 +37,34 @@ function registerValues(account: Account, accounts: Account[]) {
   }
 }
 
-/**
- * Column headers read Available / Held / Total. A loan and a credit line put
- * different quantities in those slots, so each row states its own words and only
- * genuinely spendable money is plotted in signal blue.
- */
 function columnLabels(account: Account): {
   available: string;
   held: string;
   total: string;
+  restated: boolean;
 } {
   switch (account.kind) {
     case "credit":
-      return { available: "Available credit", held: "Owing", total: "Limit" };
+      return {
+        available: "Available credit",
+        held: "Owing",
+        total: "Limit",
+        restated: true,
+      };
     case "loan":
-      return { available: "Remaining", held: "Offset", total: "Original" };
+      return {
+        available: "Remaining",
+        held: "Offset",
+        total: "Original",
+        restated: true,
+      };
     default:
-      return { available: "Available", held: "Held", total: "Total" };
+      return {
+        available: "Available",
+        held: "Held",
+        total: "Total",
+        restated: false,
+      };
   }
 }
 
@@ -121,7 +132,6 @@ export function AccountList({
       {accounts.map((account) => {
         const values = registerValues(account, ledger);
         const labels = columnLabels(account);
-        const restated = labels.available !== "Available";
         return (
           <Link href={`/banking/accounts/${account.id}`} key={account.id}>
             <span className="account-name">
@@ -139,15 +149,15 @@ export function AccountList({
                   : "account-value restated"
               }
             >
-              <small className={restated ? "is-restated" : undefined}>
+              <small className={labels.restated ? "is-restated" : undefined}>
                 {labels.available}
               </small>
               <strong>
                 <Figure amount={values.available} hidden={hideFigures} />
               </strong>
             </span>
-            <span className="account-value">
-              <small className={restated ? "is-restated" : undefined}>
+            <span className="account-value held">
+              <small className={labels.restated ? "is-restated" : undefined}>
                 {labels.held}
               </small>
               <strong>
@@ -155,7 +165,7 @@ export function AccountList({
               </strong>
             </span>
             <span className="account-value total">
-              <small className={restated ? "is-restated" : undefined}>
+              <small className={labels.restated ? "is-restated" : undefined}>
                 {labels.total}
               </small>
               <strong>
