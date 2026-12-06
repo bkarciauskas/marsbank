@@ -36,6 +36,22 @@ function toRepoPath(fullPath: string): string {
   return relative(repoRoot, fullPath).split(sep).join("/");
 }
 
+function bankingSourceFiles(): string[] {
+  return [
+    join(repoRoot, "app", "banking"),
+    join(repoRoot, "components", "banking"),
+  ]
+    .flatMap((dir) =>
+      walkFiles(
+        dir,
+        (file) =>
+          /\.(?:ts|tsx|css)$/.test(file) && !/\.test\.(?:ts|tsx)$/.test(file),
+      ),
+    )
+    .map(toRepoPath)
+    .sort();
+}
+
 const HTTP_METHODS = ["GET", "POST", "PATCH", "PUT", "DELETE"] as const;
 const EXEMPT_API_PREFIXES = ["app/api/session/", "app/api/demo/"];
 
@@ -254,18 +270,56 @@ describe("architecture and domain invariants", () => {
       ),
     ).toEqual([]);
 
-    const bankingFiles = walkFiles(
-      join(repoRoot, "components", "banking"),
-      (file) =>
-        /\.(?:ts|tsx|css)$/.test(file) && !/\.test\.(?:ts|tsx)$/.test(file),
-    )
-      .map(toRepoPath)
-      .sort();
+    const bankingFiles = bankingSourceFiles();
 
     expect(bankingFiles.length).toBeGreaterThan(0);
 
     const violations = bankingFiles.flatMap((relPath) =>
       findSignalBlueViolations(relPath, readFileSync(join(repoRoot, relPath), "utf8")),
+    );
+    expect(violations).toEqual([]);
+  });
+
+  it("keeps Orbital Registry CSS tokens out of /banking surfaces and components", () => {
+    const orbitalRegistryToken =
+      /var\(\s*(--(?:paper|ink|ink-soft|mineral|line|muted|display|sheet|wash|nav-rule|rule-soft|utility))\b/g;
+
+    function findOrbitalTokenViolations(relPath: string, source: string): string[] {
+      const cleaned = relPath.endsWith(".css")
+        ? source.replace(/\/\*[\s\S]*?\*\//g, "")
+        : source;
+      const found = [...new Set([...cleaned.matchAll(orbitalRegistryToken)].map((match) => match[1]))];
+      return found.map(
+        (token) =>
+          `${relPath}: references Orbital Registry token ${token} (use --desk-* tokens from .banking-shell in app/globals.css instead)`,
+      );
+    }
+
+    expect(
+      findOrbitalTokenViolations(
+        "components/banking/reports-surface.css",
+        `.reports-ledger-link { color: var(--paper); font-family: var(--display); }`,
+      ),
+    ).toHaveLength(2);
+    expect(
+      findOrbitalTokenViolations(
+        "components/banking/spend-grouping.tsx",
+        `const AXIS = { other: "var(--muted)" };`,
+      ),
+    ).toHaveLength(1);
+    expect(
+      findOrbitalTokenViolations(
+        "components/banking/cards-surface.css",
+        `.banking-shell .cards-page { color: var(--desk-ink); }`,
+      ),
+    ).toEqual([]);
+
+    const bankingFiles = bankingSourceFiles();
+    expect(bankingFiles).toContain("app/banking/accounts/[accountId]/page.tsx");
+    expect(bankingFiles).toContain("components/banking/reports-surface.css");
+
+    const violations = bankingFiles.flatMap((relPath) =>
+      findOrbitalTokenViolations(relPath, readFileSync(join(repoRoot, relPath), "utf8")),
     );
     expect(violations).toEqual([]);
   });
