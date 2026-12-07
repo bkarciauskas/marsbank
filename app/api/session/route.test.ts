@@ -35,6 +35,22 @@ describe("session route", () => {
     expect(response.cookies.get("marsbank-demo-session")?.value).toBeUndefined();
   });
 
+  it("rejects malformed or non-object JSON with 400 without setting a session", async () => {
+    const malformed = await POST(
+      new Request("http://localhost/api/session", {
+        body: "{not-json",
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      }),
+    );
+    expect(malformed.status).toBe(400);
+    expect(malformed.cookies.get("marsbank-demo-session")?.value).toBeUndefined();
+
+    const nullBody = await post(null);
+    expect(nullBody.status).toBe(400);
+    expect(nullBody.cookies.get("marsbank-demo-session")?.value).toBeUndefined();
+  });
+
   it("clears the demo cookie on logout", async () => {
     const response = await DELETE();
     expect(response.status).toBe(200);
