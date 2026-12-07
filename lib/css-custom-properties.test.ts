@@ -204,4 +204,15 @@ describe("CSS custom properties", () => {
     );
     expect(violations).toEqual([]);
   });
+
+  it("overrides inherited dark --wash and --rule-soft tokens inside .banking-shell", () => {
+    const globals = readFileSync(join(repoRoot, "app", "globals.css"), "utf8");
+    const shellBlocks = [
+      ...globals.matchAll(/^\.banking-shell\s*\{([^}]*)\}/gm),
+    ].map((match) => match[1] ?? "");
+    const combined = shellBlocks.join("\n");
+
+    expect(combined).toMatch(/--wash\s*:\s*#f7f8f9\b/i);
+    expect(combined).toMatch(/--rule-soft\s*:\s*#e3e5e4\b/i);
+  });
 });
