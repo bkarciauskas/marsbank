@@ -1,4 +1,5 @@
 import { ESLint } from "eslint";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -196,5 +197,24 @@ export const probe = postgres;
       "lib/server/ledger-repository.ts",
     );
     expect(green.filter((message) => message.includes("Postgres"))).toEqual([]);
+  });
+
+  it("enforces --max-warnings=0 in npm run lint and keeps public image tests warning-free", async () => {
+    const pkg = JSON.parse(
+      readFileSync(path.resolve("package.json"), "utf8"),
+    ) as { scripts?: Record<string, string> };
+    expect(pkg.scripts?.lint).toMatch(/--max-warnings(?:=|\s+)0\b/);
+
+    const results = await eslint.lintFiles([
+      "app/page.test.tsx",
+      "components/public/survey-field.test.tsx",
+      "components/public/token-story-slides.test.tsx",
+    ]);
+    const warnings = results.flatMap((result) =>
+      result.messages
+        .filter((message) => message.severity >= 1)
+        .map((message) => `${path.relative(path.resolve("."), result.filePath)}:${message.line}: ${message.ruleId}`),
+    );
+    expect(warnings).toEqual([]);
   });
 });

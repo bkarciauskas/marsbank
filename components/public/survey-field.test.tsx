@@ -3,18 +3,6 @@ import { render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SurveyField } from "./survey-field";
 
-vi.mock("next/image", () => ({
-  default: ({
-    alt,
-    className,
-    src,
-  }: {
-    alt: string;
-    className?: string;
-    src: string;
-  }) => <img alt={alt} className={className} src={src} />,
-}));
-
 describe("SurveyField", () => {
   const animate = Element.prototype.animate;
 

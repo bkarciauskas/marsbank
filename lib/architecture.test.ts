@@ -118,6 +118,57 @@ describe("architecture and domain invariants", () => {
     }
   });
 
+  it("rejects malformed or non-object JSON with 400 across mutating API routes", async () => {
+    const routes = walkFiles(join(repoRoot, "app", "api"), (file) =>
+      /[\\/]route\.ts$/.test(file),
+    )
+      .map(toRepoPath)
+      .filter((route) => !route.startsWith("app/api/demo/"))
+      .filter((route) => {
+        if (route !== agentRouteFile) return true;
+        try {
+          return !isPlantedAgentRouteSource(
+            readFileSync(join(repoRoot, route), "utf8"),
+          );
+        } catch {
+          return false;
+        }
+      })
+      .sort();
+
+    expect(routes).toContain("app/api/session/route.ts");
+    const bodyMethods = ["POST", "PATCH", "PUT"] as const;
+
+    for (const route of routes) {
+      const mod = (await import(join(repoRoot, route))) as Record<
+        string,
+        unknown
+      >;
+      for (const method of bodyMethods) {
+        if (typeof mod[method] !== "function") continue;
+        const handler = mod[method] as (req: NextRequest) => Promise<Response>;
+        for (const [label, body] of [
+          ["malformed JSON", "{not-json"],
+          ["null JSON", "null"],
+        ] as const) {
+          const request = new NextRequest(`http://localhost/${route}`, {
+            method,
+            headers: {
+              "Content-Type": "application/json",
+              cookie: "marsbank-demo-session=cameron",
+            },
+            body,
+          });
+          const response = await handler(request);
+          expect(
+            response.status,
+            `${method} ${route} must return 400 for ${label}`,
+          ).toBe(400);
+        }
+      }
+    }
+  });
+
   it("keeps pure domain modules free of React, Next, store, and database imports", () => {
     const domainFiles = readdirSync(join(repoRoot, "lib"), {
       withFileTypes: true,
