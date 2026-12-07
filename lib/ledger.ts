@@ -421,6 +421,11 @@ export function settlementSourceAccount(
     if (everyday && everyday.available >= amount) return everyday;
     const able = deposits.find((account) => account.available >= amount);
     if (able) return able;
+    const funded = deposits.filter((account) => account.available > 0);
+    if (funded.length === 0) return undefined;
+    return funded.reduce((best, account) =>
+      account.available > best.available ? account : best,
+    );
   }
   return everyday ?? deposits[0];
 }

@@ -34,12 +34,18 @@ export function CreditUtilisation({
     transactions !== undefined
       ? currentSolCardSpend(transactions, account.id)
       : undefined;
-  const clearHref = settlementSource
-    ? `/banking/transfer?from=${settlementSource.id}&to=${account.id}&amount=${owed}&note=${encodeURIComponent(`Clear ${account.name} balance`)}`
-    : undefined;
-  const customHref = settlementSource
-    ? `/banking/transfer?from=${settlementSource.id}&to=${account.id}&note=${encodeURIComponent(`${account.name} payment`)}`
-    : undefined;
+  const settlementPayable =
+    settlementSource !== undefined && settlementSource.available > 0;
+  const canClearBalance =
+    settlementPayable && settlementSource.available >= owed;
+  const clearHref =
+    canClearBalance && settlementSource
+      ? `/banking/transfer?from=${settlementSource.id}&to=${account.id}&amount=${owed}&note=${encodeURIComponent(`Clear ${account.name} balance`)}`
+      : undefined;
+  const customHref =
+    settlementPayable && settlementSource
+      ? `/banking/transfer?from=${settlementSource.id}&to=${account.id}&note=${encodeURIComponent(`${account.name} payment`)}`
+      : undefined;
 
   return (
     <section className="desk-card desk-utilisation">
@@ -157,11 +163,13 @@ export function CreditUtilisation({
               </p>
             )}
           </div>
-          {owed > 0 && clearHref && customHref ? (
+          {owed > 0 && customHref ? (
             <div className="desk-utilisation-action-links">
-              <Link className="desk-primary-action" href={clearHref}>
-                <ArrowLeftRight aria-hidden="true" /> Clear balance
-              </Link>
+              {clearHref ? (
+                <Link className="desk-primary-action" href={clearHref}>
+                  <ArrowLeftRight aria-hidden="true" /> Clear balance
+                </Link>
+              ) : null}
               <Link className="desk-quiet-action" href={customHref}>
                 Pay custom amount
               </Link>

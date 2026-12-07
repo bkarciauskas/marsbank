@@ -388,6 +388,15 @@ describe("PayID send limits", () => {
       (account) => account.kind === "credit" || account.kind === "loan",
     );
     expect(settlementSourceAccount(creditOnly, tokens(1_000))).toBeUndefined();
+
+    const unfundedEveryday = seedSnapshot.accounts.map((account) =>
+      account.id === "acc-everyday"
+        ? { ...account, available: tokens(0), current: tokens(0) }
+        : account,
+    );
+    expect(
+      settlementSourceAccount(unfundedEveryday, tokens(82_640))?.id,
+    ).toBe("acc-reserve");
   });
 
   it("summarises current-sol Expedition Credit card spend by habit", () => {
