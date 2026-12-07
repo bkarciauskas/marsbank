@@ -3,16 +3,6 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TokenStorySlides } from "./token-story-slides";
 
-vi.mock("next/image", () => ({
-  default: ({
-    alt,
-    src,
-  }: {
-    alt: string;
-    src: string;
-  }) => <img alt={alt} src={src} />,
-}));
-
 describe("TokenStorySlides", () => {
   beforeEach(() => {
     vi.stubGlobal(
