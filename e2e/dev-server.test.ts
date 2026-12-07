@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { EventEmitter } from "node:events";
 import {
   existsSync,
   mkdtempSync,
@@ -213,6 +214,14 @@ describe("e2e/dev-server.mjs helpers", () => {
       }),
     ).rejects.toThrow("Next exited (1) before /login was ready");
 
+    await expect(
+      waitForLogin(
+        { exitCode: null, signalCode: "SIGKILL" },
+        "http://127.0.0.1:4173",
+        { timeoutMs: 1_000 },
+      ),
+    ).rejects.toThrow("Next exited (SIGKILL) before /login was ready");
+
     let timeoutTick = 0;
     await expect(
       waitForLogin({ exitCode: null }, "http://127.0.0.1:4173", {
@@ -256,10 +265,102 @@ describe("e2e/dev-server.mjs helpers", () => {
       skippedKillGroup,
     );
     stopProcess(
+      {
+        pid: 9004,
+        exitCode: null,
+        signalCode: "SIGTERM",
+        kill: skippedChildKill,
+      },
+      skippedKillGroup,
+    );
+    stopProcess(
       { pid: undefined, exitCode: null, kill: skippedChildKill },
       skippedKillGroup,
     );
     expect(skippedKillGroup).not.toHaveBeenCalled();
     expect(skippedChildKill).not.toHaveBeenCalled();
+  });
+
+  it("handles signal-exited children and awaits bounded SIGKILL escalation in terminateProcess", async () => {
+    const { terminateProcess } = await loadDevServer();
+
+    const makeFakeChild = (overrides?: {
+      pid?: number;
+      exitCode?: number | null;
+      signalCode?: NodeJS.Signals | null;
+    }) => {
+      const emitter = new EventEmitter();
+      return Object.assign(emitter, {
+        pid: overrides?.pid ?? 9100,
+        exitCode: overrides?.exitCode ?? null,
+        signalCode: overrides?.signalCode ?? null,
+        kill: vi.fn(() => true),
+      });
+    };
+
+    const alreadySignaled = makeFakeChild({
+      pid: 9101,
+      exitCode: null,
+      signalCode: "SIGTERM",
+    });
+    const signaledKill = vi.fn();
+    await terminateProcess(alreadySignaled, {
+      killProcess: signaledKill,
+      termTimeoutMs: 50,
+      killTimeoutMs: 50,
+    });
+    expect(signaledKill).not.toHaveBeenCalled();
+    expect(alreadySignaled.listenerCount("exit")).toBe(0);
+
+    const graceful = makeFakeChild({ pid: 9102 });
+    const gracefulSignals: NodeJS.Signals[] = [];
+    await terminateProcess(graceful, {
+      killProcess: (_pid, signal) => {
+        if (signal) gracefulSignals.push(signal);
+        queueMicrotask(() => {
+          graceful.signalCode = "SIGTERM";
+          graceful.emit("exit");
+        });
+      },
+      termTimeoutMs: 100,
+      killTimeoutMs: 100,
+    });
+    expect(gracefulSignals).toEqual(["SIGTERM"]);
+
+    const stubborn = makeFakeChild({ pid: 9103 });
+    const events: string[] = [];
+    await terminateProcess(stubborn, {
+      killProcess: (_pid, signal) => {
+        events.push(`signal:${signal}`);
+        if (signal === "SIGKILL") {
+          setTimeout(() => {
+            stubborn.signalCode = "SIGKILL";
+            events.push("exited-after-sigkill");
+            stubborn.emit("exit");
+          }, 15);
+        }
+      },
+      termTimeoutMs: 20,
+      killTimeoutMs: 200,
+    });
+    events.push("after-terminate");
+    expect(events).toEqual([
+      "signal:SIGTERM",
+      "signal:SIGKILL",
+      "exited-after-sigkill",
+      "after-terminate",
+    ]);
+
+    const unresponsive = makeFakeChild({ pid: 9104 });
+    const unresponsiveSignals: NodeJS.Signals[] = [];
+    await terminateProcess(unresponsive, {
+      killProcess: (_pid, signal) => {
+        if (signal) unresponsiveSignals.push(signal);
+      },
+      termTimeoutMs: 15,
+      killTimeoutMs: 15,
+    });
+    expect(unresponsiveSignals).toEqual(["SIGTERM", "SIGKILL"]);
+    expect(unresponsive.listenerCount("exit")).toBe(0);
   });
 });

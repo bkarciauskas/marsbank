@@ -18,7 +18,19 @@ export interface WaitForLoginOptions {
 export interface ProcessHandle {
   pid?: number;
   exitCode: number | null;
+  signalCode?: NodeJS.Signals | null;
   kill: (signal?: NodeJS.Signals) => boolean;
+}
+
+export interface TerminableProcessHandle extends ProcessHandle {
+  once: (event: "exit", listener: () => void) => unknown;
+  off?: (event: "exit", listener: () => void) => unknown;
+}
+
+export interface TerminateProcessOptions {
+  killProcess?: (pid: number, signal?: NodeJS.Signals) => boolean | void;
+  termTimeoutMs?: number;
+  killTimeoutMs?: number;
 }
 
 export interface StartDevServerOptions {
@@ -44,8 +56,11 @@ export function createTrackedSnapshot(
   rootDir?: string,
   files?: readonly string[],
 ): () => void;
+export function childHasExited(
+  child: Pick<ProcessHandle, "exitCode" | "signalCode">,
+): boolean;
 export function waitForLogin(
-  child: Pick<ProcessHandle, "exitCode">,
+  child: Pick<ProcessHandle, "exitCode" | "signalCode">,
   baseUrl: string,
   options?: WaitForLoginOptions,
 ): Promise<void>;
@@ -54,4 +69,8 @@ export function stopProcess(
   killProcess?: (pid: number, signal?: NodeJS.Signals) => boolean | void,
   signal?: NodeJS.Signals,
 ): void;
+export function terminateProcess(
+  child: TerminableProcessHandle,
+  options?: TerminateProcessOptions,
+): Promise<void>;
 export function startDevServer(options: StartDevServerOptions): DevServerHandle;

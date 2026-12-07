@@ -34,6 +34,10 @@ export function createTrackedSnapshot(
   };
 }
 
+export function childHasExited(child) {
+  return child.exitCode !== null || child.signalCode != null;
+}
+
 export async function waitForLogin(
   child,
   baseUrl,
@@ -48,9 +52,10 @@ export async function waitForLogin(
   const deadline = now() + timeoutMs;
   let last = "no response yet";
   while (now() < deadline) {
-    if (child.exitCode !== null) {
+    if (childHasExited(child)) {
+      const status = child.exitCode ?? child.signalCode;
       throw new Error(
-        `Next exited (${child.exitCode}) before /login was ready. Last: ${last}`,
+        `Next exited (${status}) before /login was ready. Last: ${last}`,
       );
     }
     try {
@@ -65,10 +70,6 @@ export async function waitForLogin(
   throw new Error(`Timed out waiting for ${baseUrl}/login. Last: ${last}`);
 }
 
-function childHasExited(child) {
-  return child.exitCode !== null || child.signalCode != null;
-}
-
 export function stopProcess(
   child,
   killProcess = process.kill.bind(process),
@@ -80,6 +81,39 @@ export function stopProcess(
   } catch {
     child.kill(signal);
   }
+}
+
+function waitForChildExit(child, timeoutMs) {
+  if (childHasExited(child)) return Promise.resolve();
+  return new Promise((resolve) => {
+    const onExit = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      child.off?.("exit", onExit);
+      resolve();
+    }, timeoutMs);
+    child.once("exit", onExit);
+  });
+}
+
+export async function terminateProcess(
+  child,
+  {
+    killProcess = process.kill.bind(process),
+    termTimeoutMs = 5_000,
+    killTimeoutMs = 2_000,
+  } = {},
+) {
+  if (!child.pid || childHasExited(child)) return;
+  const termWait = waitForChildExit(child, termTimeoutMs);
+  stopProcess(child, killProcess, "SIGTERM");
+  await termWait;
+  if (childHasExited(child)) return;
+  const killWait = waitForChildExit(child, killTimeoutMs);
+  stopProcess(child, killProcess, "SIGKILL");
+  await killWait;
 }
 
 export function startDevServer({
@@ -118,33 +152,7 @@ export function startDevServer({
   async function stop() {
     if (stopped) return;
     stopped = true;
-    function waitForExit() {
-      if (childHasExited(child)) {
-        return Promise.resolve();
-      }
-      return new Promise((resolve) => {
-        child.once("exit", resolve);
-      });
-    }
-    function waitForExitOrTimeout(ms) {
-      if (childHasExited(child)) {
-        return Promise.resolve();
-      }
-      return new Promise((resolve) => {
-        const timer = setTimeout(resolve, ms);
-        timer.unref?.();
-        child.once("exit", () => {
-          clearTimeout(timer);
-          resolve();
-        });
-      });
-    }
-    stopProcess(child);
-    await waitForExitOrTimeout(5_000);
-    if (!childHasExited(child)) {
-      stopProcess(child, process.kill.bind(process), "SIGKILL");
-      await waitForExit();
-    }
+    await terminateProcess(child);
     restoreTracked();
   }
 
