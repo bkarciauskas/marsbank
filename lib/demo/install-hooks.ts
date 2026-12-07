@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { isMissingPath } from "./fs-errors";
 import { inRepo, inTree, type DemoWorkspace } from "./workspace";
 
 type HookEntry = { command: string } & Record<string, unknown>;
@@ -140,13 +141,4 @@ export function uninstallAllHookKits(workspace: DemoWorkspace): void {
   for (const id of Object.keys(hookKits) as HookKitId[]) {
     uninstallHookKit(workspace, id);
   }
-}
-
-function isMissingPath(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    error.code === "ENOENT"
-  );
 }
