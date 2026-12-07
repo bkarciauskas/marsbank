@@ -165,6 +165,8 @@ AFTER="$(git rev-parse HEAD)"
 
 RAN_INSTALL="no"
 if deps_changed "$BEFORE" "$AFTER"; then
+  check_port_owner
+  stop_node_listener
   npm ci --no-audit --no-fund
   RAN_INSTALL="yes"
 fi
