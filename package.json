@@ -6,6 +6,8 @@
   "description": "A demo bank built for people on Mars.",
   "scripts": {
     "app": "bash scripts/start.sh",
+    "sync": "bash scripts/pull-and-start.sh",
+    "sync:pr": "bash scripts/pull-and-start.sh --latest-pr",
     "dev": "next dev",
     "build": "next build",
     "db:exec-migrations": "node scripts/exec-migrations.mjs",

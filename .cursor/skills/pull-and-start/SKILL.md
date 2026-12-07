@@ -7,7 +7,6 @@ disable-model-invocation: true
 # Pull and start Mars Bank
 
 Run outside sandbox from repo root:
-1. **Pull:** `git branch --show-current && git pull`. Only remote is `origin` (`bkarciauskas/marsbank`). Never stash/reset/discard local changes or switch branches unasked. Run `npm install` if `git diff ORIG_HEAD HEAD -- package-lock.json package.json` changed dependencies.
-2. **Start:** Pinned demo port is `3021` (do not fall back to `3000`). If `lsof -nP -iTCP:3021 -sTCP:LISTEN` shows a non-Node process, ask before running `PORT=3021 sh scripts/start.sh` in the background. Confirm `http://localhost:3021/login` returns HTTP `200`.
-3. **Open:** Navigate Cursor Browser (`cursor-ide-browser`) to `http://localhost:3021` (`position: "active"`, reuse existing Mars Bank tab if open; never use the `Network:` LAN URL).
-4. **Report:** Current `HEAD` (`git log -1 --oneline`), whether `npm install` ran, and the `localhost:3021` + `Network:` URLs.
+1. **Pull & start:** Run `bash scripts/pull-and-start.sh` (or `--latest-pr` / `--pr <number>` when asked to check out a PR; add `--no-restart` only when asked to keep the running server). The script enforces a clean working tree, aborts if a non-Node process holds port `3021` (ask the user before stopping it), pulls `origin` (`bkarciauskas/marsbank`) fast-forward only, runs `npm ci` only when dependencies change, starts `scripts/start.sh` detached on `3021`, and waits for `http://localhost:3021/login` to return HTTP `200`.
+2. **Open:** Navigate Cursor Browser (`cursor-ide-browser`) to `http://localhost:3021` (`position: "active"`, reuse existing Mars Bank tab if open; never use the `Network:` LAN URL).
+3. **Report:** `Branch`, `HEAD`, `Install`, and `Local` + `Network` URLs from the script output.
