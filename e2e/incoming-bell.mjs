@@ -2,26 +2,12 @@
 // Two browsers: Aaron sends Ben tokens, Ben's bell lights up on the register
 // poll, then Ben marks it read. Starts its own Next server.
 // MARSBANK_E2E_EVIDENCE=<dir> also saves screenshots and a recording of Ben's browser.
-import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, delimiter, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { mkdirSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { chromium } from "playwright";
+import { sleep, startDevServer } from "./dev-server.mjs";
 
-const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
-const trackedWhileDev = ["next-env.d.ts", "tsconfig.json"];
-const snapshots = new Map(
-  trackedWhileDev.map((file) => [file, readFileSync(join(repoRoot, file))]),
-);
-
-function restoreTracked() {
-  for (const [file, contents] of snapshots) {
-    writeFileSync(join(repoRoot, file), contents);
-  }
-}
-const host = "127.0.0.1";
 const port = Number(process.env.MARSBANK_E2E_BELL_PORT ?? 4174);
-const baseUrl = `http://${host}:${port}`;
 // lib/store.tsx polls /api/register every 5s; allow one request round-trip on top.
 const refreshWindowMs = 5_000;
 const slackMs = 2_000;
@@ -29,40 +15,10 @@ const evidenceDir = process.env.MARSBANK_E2E_EVIDENCE
   ? resolve(process.env.MARSBANK_E2E_EVIDENCE)
   : null;
 
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function waitForLogin(child) {
-  const deadline = Date.now() + 120_000;
-  let last = "no response yet";
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null) {
-      throw new Error(`Next exited (${child.exitCode}) before /login was ready. Last: ${last}`);
-    }
-    try {
-      const response = await fetch(`${baseUrl}/login`);
-      if (response.status === 200) return;
-      last = `HTTP ${response.status}`;
-    } catch (error) {
-      last = error instanceof Error ? error.message : String(error);
-    }
-    await sleep(400);
-  }
-  throw new Error(`Timed out waiting for ${baseUrl}/login. Last: ${last}`);
-}
-
-function stop(child) {
-  if (!child.pid || child.exitCode !== null) return;
-  try {
-    process.kill(-child.pid, "SIGTERM");
-  } catch {
-    child.kill("SIGTERM");
-  }
-}
+const server = startDevServer({ port });
 
 async function signIn(page, resident, givenName) {
-  await page.goto(`${baseUrl}/login`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${server.baseUrl}/login`, { waitUntil: "domcontentloaded" });
   await page
     .locator("label")
     .filter({ has: page.getByRole("radio", { name: new RegExp(resident, "i") }) })
@@ -81,31 +37,6 @@ async function shot(page, name) {
   await page.screenshot({ path: join(evidenceDir, name) });
 }
 
-const nextBin = join(repoRoot, "node_modules", "next", "dist", "bin", "next");
-const child = spawn(
-  process.execPath,
-  [nextBin, "dev", "--hostname", host, "--port", String(port)],
-  {
-    cwd: repoRoot,
-    env: {
-      ...process.env,
-      PATH: `${dirname(process.execPath)}${delimiter}${process.env.PATH ?? ""}`,
-      NEXT_TELEMETRY_DISABLED: "1",
-      MARSBANK_NEXT_DIST_DIR: ".next-e2e",
-    },
-    stdio: ["ignore", "pipe", "pipe"],
-    detached: true,
-  },
-);
-
-let log = "";
-const collect = (chunk) => {
-  log += chunk.toString();
-  if (log.length > 80_000) log = log.slice(-40_000);
-};
-child.stdout?.on("data", collect);
-child.stderr?.on("data", collect);
-
 const launch = () =>
   chromium.launch({
     channel: "chrome",
@@ -119,7 +50,7 @@ let recipientBrowser;
 let recipientContext;
 try {
   if (evidenceDir) mkdirSync(evidenceDir, { recursive: true });
-  await waitForLogin(child);
+  await server.waitForLogin();
   [senderBrowser, recipientBrowser] = await Promise.all([launch(), launch()]);
   const sender = await (await senderBrowser.newContext({ viewport })).newPage();
   recipientContext = await recipientBrowser.newContext({
@@ -135,7 +66,7 @@ try {
   await shot(recipient, "01-bell-before.png");
 
   await signIn(sender, "aaron", "Aaron");
-  await sender.goto(`${baseUrl}/banking/transfer`, { waitUntil: "domcontentloaded" });
+  await sender.goto(`${server.baseUrl}/banking/transfer`, { waitUntil: "domcontentloaded" });
   await sender.locator("#transfer-payid").fill("ben@marsbank.mars");
   await sender.getByPlaceholder("0").fill("250");
   await sender.locator("#transfer-description").fill("Dust filters");
@@ -192,14 +123,13 @@ try {
   );
 } catch (error) {
   console.error(error instanceof Error ? error.stack ?? error.message : error);
-  console.error(log.slice(-4000));
+  console.error(server.recentLog());
   process.exitCode = 1;
 } finally {
   if (recipientContext) await recipientContext.close().catch(() => {});
   if (senderBrowser) await senderBrowser.close().catch(() => {});
   if (recipientBrowser) await recipientBrowser.close().catch(() => {});
-  stop(child);
-  restoreTracked();
+  await server.stop();
 }
 
 process.exit(process.exitCode ?? 0);
