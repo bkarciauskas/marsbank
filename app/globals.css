@@ -20,9 +20,9 @@ html[data-theme="dark"] {
   --display: "Saira Extra Condensed", "Arial Narrow", sans-serif;
   --body-font: Saira, "Helvetica Neue", sans-serif;
   --utility: #0b1012;
-  --nav-rule: var(--nav-rule);
-  --rule-soft: var(--rule-soft);
-  --wash: var(--wash);
+  --nav-rule: #3a464a;
+  --rule-soft: #273135;
+  --wash: #182126;
   --error: #e07070;
   --sheet: #dce8e6;
 }
@@ -2977,6 +2977,8 @@ html[data-theme="light"] .survey-select-list li.is-active {
 }
 
 .banking-shell {
+  --wash: #f7f8f9;
+  --rule-soft: #e3e5e4;
   --desk-canvas: #f2f3f5;
   --desk-sheet: #ffffff;
   --desk-shade: #fafbfb;
