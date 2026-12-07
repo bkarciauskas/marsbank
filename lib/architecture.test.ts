@@ -425,7 +425,7 @@ describe("architecture and domain invariants", () => {
     }
   });
 
-  it("isolates live demo workspaces, demo paths, and demo ledger faults", () => {
+  it("isolates live demo workspaces, demo paths, and demo ledger faults", async () => {
     const demoLibFiles = walkFiles(join(repoRoot, "lib", "demo"), (file) =>
       file.endsWith(".ts") && !file.endsWith(".test.ts"),
     )
@@ -443,6 +443,32 @@ describe("architecture and domain invariants", () => {
         );
       }
     }
+
+    const demoHookFiles = walkFiles(
+      join(repoRoot, "demo"),
+      (file) => /\.(?:mjs|js|ts|tsx)$/.test(file) && !/\.test\.(?:ts|tsx)$/.test(file),
+    )
+      .map(toRepoPath)
+      .sort();
+    expect(demoHookFiles).toContain("demo/cursor-hooks/append-activity.mjs");
+
+    for (const file of demoHookFiles) {
+      const source = readFileSync(join(repoRoot, file), "utf8");
+      expect(source, `${file} must not branch on process.env.VITEST`).not.toMatch(
+        /\bprocess\.env\.VITEST\b/,
+      );
+      expect(
+        source,
+        `${file} must not reference removed Vitest demo sandbox paths`,
+      ).not.toMatch(/hooks-vitest|scoped-context-vitest|demo-activity\.test\.jsonl/);
+    }
+
+    const { activityPath } = (await import(
+      join(repoRoot, "demo", "cursor-hooks", "append-activity.mjs")
+    )) as { activityPath: string };
+    expect(activityPath.replace(/\\/g, "/")).toMatch(
+      /\/demo-activity\.jsonl$/,
+    );
 
     const scopedFiles = ["app", "components", "lib"].flatMap((dir) =>
       walkFiles(join(repoRoot, dir), (file) => /\.(?:ts|tsx)$/.test(file)),

@@ -117,14 +117,7 @@ describe("design/figma-map.json", () => {
 
   it("maps every route, component file, and globals.css token with no stale entries", () => {
     const repoRoot = resolve(".");
-    const raw = collectInventory(repoRoot);
-    const liveInventory = {
-      ...raw,
-      // Ignore the transient demo plant file if agent-guardrails.test.ts runs concurrently.
-      components: raw.components.filter(
-        (file) => file !== "components/demo/planted-ledger-import.tsx",
-      ),
-    };
+    const liveInventory = collectInventory(repoRoot);
     const liveManifest = JSON.parse(
       readFileSync(resolve("design/figma-map.json"), "utf8"),
     );
