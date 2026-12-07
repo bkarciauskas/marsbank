@@ -263,18 +263,9 @@ describe("accountCurrentSolSpend", () => {
     const spend = accountCurrentSolSpend(seedSnapshot, accountId("acc-credit"));
 
     expect(spend.sol).toBe(21);
-    expect(spend.transactionCount).toBe(1);
-    expect(spend.grouping.total).toBe(8_960);
-    expect(spend.grouping.series).toEqual([
-      {
-        key: "transit",
-        label: "Transit",
-        href: "/banking/reports?view=habit&habit=transit",
-        amount: 8_960,
-        share: 10_000,
-        count: 1,
-      },
-    ]);
+    expect(spend.transactionCount).toBe(0);
+    expect(spend.grouping.total).toBe(0);
+    expect(spend.grouping.series).toEqual([]);
   });
 
   it("splits multiple current-sol card habits and excludes older sols and internal repayments", () => {

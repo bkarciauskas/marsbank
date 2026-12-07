@@ -181,8 +181,8 @@ describe("AccountDetailPage", () => {
       screen.getByRole("heading", { level: 2, name: "Sol 21 card spend" }),
     ).toBeInTheDocument();
     expect(
-      screen.getAllByRole("link", { name: /Transit, 100%, −8,960 MT/i })[0],
-    ).toHaveAttribute("href", "/banking/reports?view=habit&habit=transit");
+      screen.getByText("No card spend posted in Sol 21."),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Clear balance" }),
     ).toHaveAttribute(

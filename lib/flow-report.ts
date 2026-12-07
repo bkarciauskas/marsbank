@@ -199,7 +199,7 @@ export function accountCurrentSolSpend(
   }
 
   const latestPostedAt = latestPostedTime(
-    accountTransactions.map((transaction) => transaction.postedOn),
+    snapshot.transactions.map((transaction) => transaction.postedOn),
   );
   const currentSolTransactions = accountTransactions.filter(
     (transaction) =>
