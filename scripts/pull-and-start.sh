@@ -24,7 +24,7 @@ usage() {
 Usage: bash scripts/pull-and-start.sh [options]
 
 Options:
-  --latest-pr    Check out the newest open PR via gh before starting
+  --latest-pr    Check out the newest open non-demo-example PR via gh (falls back to main)
   --pr <number>  Check out a specific PR number via gh before starting
   --no-restart   Keep an already-healthy server running if lockfile and next.config.ts are unchanged
   -h, --help     Show this help
@@ -147,12 +147,14 @@ case "$MODE" in
     git pull --ff-only origin "$BRANCH"
     ;;
   latest-pr)
-    PR_NUM="$(gh pr list --state open --limit 1 --json number -q '.[0].number')"
+    PR_NUM="$(gh pr list --state open --limit 50 --json number,labels -q '[.[] | select((.labels | map(.name) | index("demo-example")) == null)][0].number // empty')"
     if [[ -z "$PR_NUM" ]]; then
-      echo "No open pull requests found." >&2
-      exit 1
+      echo "No non-demo-example open PRs found; falling back to main."
+      git checkout main
+      git pull --ff-only origin main
+    else
+      gh pr checkout "$PR_NUM"
     fi
-    gh pr checkout "$PR_NUM"
     ;;
   pr)
     gh pr checkout "$PR_NUM"
