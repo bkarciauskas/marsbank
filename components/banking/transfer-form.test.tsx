@@ -57,6 +57,57 @@ describe("TransferForm", () => {
     expect(screen.getByText("Long Horizon Reserve")).toBeInTheDocument();
   });
 
+  it("prefills an Expedition Credit settlement route including amount and note", async () => {
+    query =
+      "from=acc-everyday&to=acc-credit&amount=82640&note=Clear%20Expedition%20Credit%20balance";
+    render(
+      <BankProvider>
+        <TransferForm />
+      </BankProvider>,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Between my accounts" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByPlaceholderText("0")).toHaveValue("82640");
+    expect(screen.getByPlaceholderText("Optional note")).toHaveValue(
+      "Clear Expedition Credit balance",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Review route" }));
+    expect(screen.getByText("Sol Account")).toBeInTheDocument();
+    expect(screen.getByText("Expedition Credit")).toBeInTheDocument();
+    expect(screen.getByText("82,640 tokens")).toBeInTheDocument();
+    expect(
+      screen.getByText("Clear Expedition Credit balance"),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Send tokens" }));
+    expect(
+      await screen.findByText(
+        /82,640 tokens moved from Sol Account to Expedition Credit/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("prefills custom credit settlement with empty amount and clamped note", () => {
+    const longNote = "Expedition Credit payment ".repeat(4).trim();
+    query = `from=acc-everyday&to=acc-credit&note=${encodeURIComponent(longNote)}`;
+    render(
+      <BankProvider>
+        <TransferForm />
+      </BankProvider>,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Between my accounts" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByPlaceholderText("0")).toHaveValue("");
+    expect(screen.getByPlaceholderText("Optional note")).toHaveValue(
+      longNote.slice(0, 60),
+    );
+  });
+
   it("reviews and posts an own-account transfer", async () => {
     render(
       <BankProvider>

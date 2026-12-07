@@ -3561,11 +3561,38 @@ a.desk-demo-flag:focus-visible {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: 6px;
+  gap: 6px 10px;
 }
 
 .desk-intro > div:first-child p svg {
   width: 14px;
+}
+
+.desk-copy-coordinates {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  border: 1px solid var(--desk-rule-strong);
+  border-radius: 3px;
+  padding: 0 9px;
+  background: var(--desk-sheet);
+  color: var(--desk-ink);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--desk-text-xs);
+  font-weight: 500;
+  line-height: 1;
+}
+
+.desk-copy-coordinates:hover {
+  background: var(--desk-shade);
+}
+
+.desk-copy-coordinates.is-copied {
+  border-color: var(--desk-ink);
+  background: var(--desk-ink);
+  color: var(--desk-sheet);
 }
 
 .desk-intro h1,
@@ -3721,6 +3748,142 @@ a.desk-demo-flag:focus-visible {
 
 .desk-utilisation-legend dd.spendable {
   color: var(--blue);
+}
+
+.desk-utilisation-section,
+.desk-utilisation-actions {
+  border-top: 1px solid var(--desk-rule);
+  padding: 18px 22px;
+}
+
+.desk-utilisation-section {
+  display: grid;
+  gap: 14px;
+}
+
+.desk-utilisation-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.desk-utilisation-section h3,
+.desk-utilisation-actions h3 {
+  margin: 0;
+  color: var(--desk-ink);
+  font-family: inherit;
+  font-size: var(--desk-text-md);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.desk-utilisation-section-head p,
+.desk-utilisation-settlement-copy p {
+  margin: 4px 0 0;
+  color: var(--desk-ink-soft);
+  font-size: var(--desk-text-sm);
+}
+
+.desk-utilisation-spend-total {
+  color: var(--desk-ink);
+  font-size: var(--desk-text-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.desk-utilisation-spend {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.desk-utilisation-spend a {
+  display: grid;
+  grid-template-columns: minmax(110px, auto) minmax(80px, 1fr) auto;
+  align-items: center;
+  gap: 12px 16px;
+  border: 1px solid var(--desk-rule);
+  border-radius: 3px;
+  padding: 10px 14px;
+  background: var(--desk-shade);
+  color: var(--desk-ink);
+  text-decoration: none;
+}
+
+.desk-utilisation-spend a:hover {
+  border-color: var(--desk-rule-strong);
+  background: var(--desk-sheet);
+}
+
+.desk-utilisation-spend-name,
+.desk-utilisation-spend-figure {
+  display: grid;
+  gap: 2px;
+}
+
+.desk-utilisation-spend-figure {
+  justify-items: end;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.desk-utilisation-spend-name strong,
+.desk-utilisation-spend-figure strong {
+  color: var(--desk-ink);
+  font-size: var(--desk-text-base);
+  font-weight: 600;
+}
+
+.desk-utilisation-spend-name small,
+.desk-utilisation-spend-figure small {
+  color: var(--desk-ink-soft);
+  font-size: var(--desk-text-xs);
+  font-weight: 500;
+}
+
+.desk-utilisation-spend-bar {
+  display: flex;
+  overflow: hidden;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--desk-rule);
+}
+
+.desk-utilisation-spend-bar span {
+  min-width: 4px;
+  border-radius: 9999px;
+  background: var(--desk-ink);
+}
+
+.desk-utilisation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+}
+
+.desk-utilisation-action-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .desk-utilisation-spend a {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .desk-utilisation-spend-bar {
+    grid-column: 1 / -1;
+    order: 3;
+  }
 }
 
 .desk-planner-view h3 {

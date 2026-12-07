@@ -155,6 +155,54 @@ describe("AccountDetailPage", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("copies account coordinates across deposit, loan, and credit detail pages", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+
+    for (const [id, expected] of [
+      ["acc-everyday", "MARS-001 1038 4821"],
+      ["acc-habitat-loan", "MARS-001 7702 0418"],
+      ["acc-credit", "MARS-001 •••• 9072"],
+    ] as const) {
+      const view = renderDetail(id);
+      fireEvent.click(screen.getByRole("button", { name: "Copy coordinates" }));
+      expect(writeText).toHaveBeenCalledWith(expected);
+      expect(
+        await screen.findByRole("button", { name: "Copied" }),
+      ).toBeInTheDocument();
+      view.unmount();
+    }
+  });
+
+  it("shows Expedition Credit utilisation, Sol 21 card spend, and settlement actions", () => {
+    renderDetail("acc-credit");
+
+    expect(
+      screen.getByRole("meter", { name: "Credit limit used" }),
+    ).toHaveAttribute("aria-valuenow", "82640");
+
+    const spend = screen.getByRole("region", { name: "Sol 21 card spend" });
+    expect(within(spend).getByText("8,960 tokens")).toBeInTheDocument();
+    expect(within(spend).getByText("Transit")).toBeInTheDocument();
+
+    const settle = screen.getByRole("region", { name: "Settle balance" });
+    expect(
+      within(settle).getByRole("link", { name: /Clear balance/i }),
+    ).toHaveAttribute(
+      "href",
+      "/banking/transfer?from=acc-everyday&to=acc-credit&amount=82640&note=Clear%20Expedition%20Credit%20balance",
+    );
+    expect(
+      within(settle).getByRole("link", { name: "Pay custom amount" }),
+    ).toHaveAttribute(
+      "href",
+      "/banking/transfer?from=acc-everyday&to=acc-credit&note=Expedition%20Credit%20payment",
+    );
+  });
+
   it("explains a missing account on the desk", () => {
     renderDetail("acc-missing");
 

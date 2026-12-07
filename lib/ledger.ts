@@ -3,6 +3,7 @@ import type {
   BankSnapshot,
   CardStatus,
   CreditAccount,
+  DepositAccount,
   OffsetAccount,
   PayIdCredit,
   PayIdTransferCommand,
@@ -10,12 +11,22 @@ import type {
   TransferCommand,
   TransferResult,
 } from "./domain";
+import {
+  classifyOutgoingHabit,
+  habitLabel,
+  type OutgoingHabit,
+} from "./flow-report";
 import type { AccountId, CardId } from "./ids";
 import { txnId } from "./ids";
 import type { LoanPosition } from "./loan-projection";
 import { addTokens, subtractTokens, tokens, type TokenAmount } from "./money";
 import { payIdLabel } from "./payid";
-import { solIndex } from "./sol";
+import {
+  LEDGER_SOL,
+  latestPostedTime,
+  solIndex,
+  solsBeforeLatest,
+} from "./sol";
 
 export const SOL_SEND_LIMIT = tokens(250_000);
 export const PAYID_STEP_UP_THRESHOLD = tokens(50_000);
@@ -385,4 +396,134 @@ export function loanPosition(
   const loan = accountById(snapshot, loanId);
   if (loan?.kind !== "loan") return undefined;
   return { remaining: loan.remaining, offset: offsetTotal(snapshot, loanId) };
+}
+
+export function accountCoordinates(
+  account: Pick<Account, "branch" | "number">,
+): string {
+  return `${account.branch} ${account.number}`;
+}
+
+export function settlementSourceAccount(
+  accounts: readonly Account[],
+  amount?: TokenAmount,
+): DepositAccount | OffsetAccount | undefined {
+  const deposits = accounts.filter(
+    (account): account is DepositAccount | OffsetAccount =>
+      account.kind === "transaction" ||
+      account.kind === "savings" ||
+      account.kind === "offset",
+  );
+  if (deposits.length === 0) return undefined;
+
+  const everyday = deposits.find((account) => account.id === "acc-everyday");
+  if (amount !== undefined && amount > 0) {
+    if (everyday && everyday.available >= amount) return everyday;
+    const able = deposits.find((account) => account.available >= amount);
+    if (able) return able;
+  }
+  return everyday ?? deposits[0];
+}
+
+export type SolCardSpendHabit = {
+  habit: OutgoingHabit;
+  label: string;
+  amount: TokenAmount;
+  count: number;
+  basisPoints: number;
+};
+
+export type CurrentSolCardSpend = {
+  sol: number;
+  total: TokenAmount;
+  count: number;
+  habits: readonly SolCardSpendHabit[];
+  transactions: readonly Transaction[];
+};
+
+export function currentSolCardSpend(
+  transactions: readonly Transaction[],
+  accountId: AccountId,
+): CurrentSolCardSpend {
+  const accountTransactions = transactions.filter(
+    (transaction) => transaction.accountId === accountId,
+  );
+  if (accountTransactions.length === 0) {
+    return {
+      sol: LEDGER_SOL,
+      total: tokens(0),
+      count: 0,
+      habits: [],
+      transactions: [],
+    };
+  }
+
+  const latest = latestPostedTime(
+    accountTransactions.map((transaction) => transaction.postedOn),
+  );
+  const solDebits = accountTransactions.filter(
+    (transaction) =>
+      transaction.direction === "debit" &&
+      !transaction.counterpartyAccountId &&
+      solsBeforeLatest(transaction.postedOn, latest) === 0,
+  );
+
+  let total = tokens(0);
+  const grouped = new Map<
+    OutgoingHabit,
+    { amount: TokenAmount; count: number }
+  >();
+  for (const transaction of solDebits) {
+    total = addTokens(total, transaction.amount);
+    const habit = classifyOutgoingHabit(transaction.description);
+    const existing = grouped.get(habit);
+    if (existing) {
+      existing.amount = addTokens(existing.amount, transaction.amount);
+      existing.count += 1;
+    } else {
+      grouped.set(habit, { amount: transaction.amount, count: 1 });
+    }
+  }
+
+  const ranked = [...grouped.entries()].sort(([leftHabit, left], [rightHabit, right]) => {
+    const byAmount = right.amount - left.amount;
+    return byAmount !== 0
+      ? byAmount
+      : habitLabel(leftHabit).localeCompare(habitLabel(rightHabit));
+  });
+
+  const shares = ranked.map(([, group]) =>
+    total > 0 ? Math.round((group.amount * 10_000) / total) : 0,
+  );
+  if (total > 0 && shares.length > 0) {
+    const drift = 10_000 - shares.reduce((sum, share) => sum + share, 0);
+    if (drift !== 0) {
+      let largestIndex = 0;
+      for (let index = 1; index < shares.length; index += 1) {
+        if ((shares[index] ?? 0) >= (shares[largestIndex] ?? 0)) {
+          largestIndex = index;
+        }
+      }
+      shares[largestIndex] = Math.min(
+        10_000,
+        Math.max(0, (shares[largestIndex] ?? 0) + drift),
+      );
+    }
+  }
+
+  const habits: SolCardSpendHabit[] = ranked.map(([habit, group], index) => ({
+    habit,
+    label: habitLabel(habit),
+    amount: group.amount,
+    count: group.count,
+    basisPoints: shares[index] ?? 0,
+  }));
+
+  return {
+    sol: LEDGER_SOL,
+    total,
+    count: solDebits.length,
+    habits,
+    transactions: solDebits,
+  };
 }

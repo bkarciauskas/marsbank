@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { BankSnapshot, TransferResult } from "./domain";
 import { DEMO_CREDIT_LIMIT, seedSnapshot } from "./fixtures";
-import { accountId, cardId } from "./ids";
+import { accountId, cardId, txnId } from "./ids";
 import {
+  accountCoordinates,
   applyPayIdTransfer,
   applyTransfer,
   availableBalance,
   creditUtilisation,
+  currentSolCardSpend,
   displayBalance,
   loanPosition,
   needsStepUp,
@@ -15,6 +17,7 @@ import {
   offsetTotal,
   sentThisSol,
   setCardStatus,
+  settlementSourceAccount,
   SOL_SEND_LIMIT,
   solSendRemaining,
   PAYID_STEP_UP_THRESHOLD,
@@ -352,5 +355,150 @@ describe("PayID send limits", () => {
       creditUtilisation({ ...credit, limit: tokens(0), owed: tokens(0) })
         .basisPoints,
     ).toBe(0);
+  });
+
+  it("formats account coordinates as branch and account number", () => {
+    const everyday = seedSnapshot.accounts.find(
+      (account) => account.id === "acc-everyday",
+    );
+    const credit = seedSnapshot.accounts.find(
+      (account) => account.id === "acc-credit",
+    );
+    if (!everyday || !credit) throw new Error("missing seed accounts");
+
+    expect(accountCoordinates(everyday)).toBe("MARS-001 1038 4821");
+    expect(accountCoordinates(credit)).toBe("MARS-001 •••• 9072");
+  });
+
+  it("selects Sol Account for settlement when funded, falling back to another deposit account", () => {
+    expect(
+      settlementSourceAccount(seedSnapshot.accounts, tokens(82_640))?.id,
+    ).toBe("acc-everyday");
+
+    const lowEveryday = seedSnapshot.accounts.map((account) =>
+      account.id === "acc-everyday" && account.kind === "offset"
+        ? { ...account, available: tokens(1_000), current: tokens(1_000) }
+        : account,
+    );
+    expect(settlementSourceAccount(lowEveryday, tokens(82_640))?.id).toBe(
+      "acc-reserve",
+    );
+
+    const creditOnly = seedSnapshot.accounts.filter(
+      (account) => account.kind === "credit" || account.kind === "loan",
+    );
+    expect(settlementSourceAccount(creditOnly, tokens(1_000))).toBeUndefined();
+  });
+
+  it("summarises current-sol Expedition Credit card spend by habit", () => {
+    const seeded = currentSolCardSpend(
+      seedSnapshot.transactions,
+      accountId("acc-credit"),
+    );
+    expect(seeded.sol).toBe(21);
+    expect(seeded.total).toBe(8_960);
+    expect(seeded.count).toBe(1);
+    expect(seeded.habits).toEqual([
+      {
+        habit: "transit",
+        label: "Transit",
+        amount: 8_960,
+        count: 1,
+        basisPoints: 10_000,
+      },
+    ]);
+
+    const multi = currentSolCardSpend(
+      [
+        {
+          id: txnId("t1"),
+          accountId: accountId("acc-credit"),
+          postedOn: "2026-08-25T16:00:00.000Z",
+          description: "Valles Lift Transit",
+          amount: tokens(7_000),
+          direction: "debit",
+        },
+        {
+          id: txnId("t2"),
+          accountId: accountId("acc-credit"),
+          postedOn: "2026-08-25T12:00:00.000Z",
+          description: "Areology Coffee",
+          amount: tokens(2_000),
+          direction: "debit",
+        },
+        {
+          id: txnId("t3"),
+          accountId: accountId("acc-credit"),
+          postedOn: "2026-08-25T09:00:00.000Z",
+          description: "Airlock seal supplies",
+          amount: tokens(1_000),
+          direction: "debit",
+        },
+        {
+          id: txnId("t4"),
+          accountId: accountId("acc-credit"),
+          postedOn: "2026-08-25T08:00:00.000Z",
+          description: "Transfer to Sol Account",
+          amount: tokens(5_000),
+          direction: "debit",
+          counterpartyAccountId: accountId("acc-everyday"),
+        },
+        {
+          id: txnId("t5"),
+          accountId: accountId("acc-credit"),
+          postedOn: "2026-08-23T18:00:00.000Z",
+          description: "Rim tram day pass",
+          amount: tokens(640),
+          direction: "debit",
+        },
+      ],
+      accountId("acc-credit"),
+    );
+
+    expect(multi.total).toBe(10_000);
+    expect(multi.count).toBe(3);
+    expect(multi.habits).toEqual([
+      {
+        habit: "transit",
+        label: "Transit",
+        amount: 7_000,
+        count: 1,
+        basisPoints: 7_000,
+      },
+      {
+        habit: "food",
+        label: "Food",
+        amount: 2_000,
+        count: 1,
+        basisPoints: 2_000,
+      },
+      {
+        habit: "unclassified",
+        label: "Unclassified",
+        amount: 1_000,
+        count: 1,
+        basisPoints: 1_000,
+      },
+    ]);
+
+    const settled = applyTransfer(
+      structuredClone(seedSnapshot),
+      {
+        from: accountId("acc-everyday"),
+        to: accountId("acc-credit"),
+        amount: tokens(82_640),
+        description: "Clear balance",
+      },
+      new Date("2026-08-26T10:00:00.000Z"),
+    );
+    expect(settled.kind).toBe("ok");
+    if (settled.kind !== "ok") return;
+    const afterSettle = currentSolCardSpend(
+      settled.snapshot.transactions,
+      accountId("acc-credit"),
+    );
+    expect(afterSettle.total).toBe(0);
+    expect(afterSettle.count).toBe(0);
+    expect(afterSettle.habits).toEqual([]);
   });
 });

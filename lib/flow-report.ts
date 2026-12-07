@@ -284,7 +284,11 @@ function allocateShares(
   return shares;
 }
 
-function outgoingHabit(description: string): OutgoingHabit {
+export function habitLabel(habit: Habit): string {
+  return HABIT_LABEL[habit];
+}
+
+export function classifyOutgoingHabit(description: string): OutgoingHabit {
   const haystack = description.toLowerCase();
   for (const rule of HABIT_RULES) {
     if (rule.flow === "out" && haystack.includes(rule.includes)) {
@@ -330,7 +334,7 @@ function classifyMovement(
   if (transaction.direction === "debit") {
     return {
       flow: "out",
-      habit: outgoingHabit(transaction.description),
+      habit: classifyOutgoingHabit(transaction.description),
       transaction,
       accountName,
     };

@@ -1,20 +1,87 @@
 "use client";
 
-import { ArrowLeft, ArrowLeftRight, Copy, Home } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, Check, Copy, Home } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { CreditUtilisation } from "@/components/banking/credit-utilisation";
 import { LoanOffsetPlanner } from "@/components/banking/loan-offset-planner";
 import { TransactionList } from "@/components/banking/transaction-list";
 import type { Account } from "@/lib/domain";
 import {
+  accountCoordinates,
   availableBalance,
   displayBalance,
   loanPosition,
   offsetAccounts,
+  settlementSourceAccount,
 } from "@/lib/ledger";
 import { formatTokens } from "@/lib/money";
 import { useBank } from "@/lib/store";
+
+function CopyCoordinatesButton({ coordinates }: { coordinates: string }) {
+  const [status, setStatus] = useState<"idle" | "copied" | "unavailable">(
+    "idle",
+  );
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
+
+  async function handleCopy() {
+    try {
+      if (!navigator.clipboard?.writeText) {
+        setStatus("unavailable");
+        return;
+      }
+      await navigator.clipboard.writeText(coordinates);
+      setStatus("copied");
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+      timerRef.current = window.setTimeout(() => {
+        setStatus("idle");
+        timerRef.current = null;
+      }, 2000);
+    } catch {
+      setStatus("unavailable");
+    }
+  }
+
+  return (
+    <>
+      <button
+        className={
+          status === "copied"
+            ? "desk-copy-coordinates is-copied"
+            : "desk-copy-coordinates"
+        }
+        onClick={() => void handleCopy()}
+        title={`Copy ${coordinates}`}
+        type="button"
+      >
+        {status === "copied" ? (
+          <Check aria-hidden="true" />
+        ) : (
+          <Copy aria-hidden="true" />
+        )}
+        {status === "copied"
+          ? "Copied"
+          : status === "unavailable"
+            ? "Copy unavailable"
+            : "Copy coordinates"}
+      </button>
+      <span className="sr-only" role="status">
+        {status === "copied" ? `Copied ${coordinates}` : ""}
+      </span>
+    </>
+  );
+}
 
 function heroFigure(account: Account): { label: string; spendable: boolean } {
   switch (account.kind) {
@@ -63,6 +130,10 @@ export default function AccountDetailPage() {
   const position =
     account.kind === "loan" ? loanPosition(snapshot, account.id) : undefined;
   const repaymentSource = linkedOffsets[0];
+  const settlementSource =
+    account.kind === "credit"
+      ? settlementSourceAccount(snapshot.accounts, account.owed)
+      : undefined;
   const figure = heroFigure(account);
   const canSend = account.kind !== "loan";
   const canOpenLoan = account.kind === "offset" && linkedLoan;
@@ -76,8 +147,13 @@ export default function AccountDetailPage() {
         <div>
           <h1>{account.name}</h1>
           <p>
-            {account.productName} · {account.branch} · {account.number}{" "}
-            <Copy aria-hidden="true" />
+            <span>
+              {account.productName} · {account.branch} · {account.number}
+            </span>
+            <CopyCoordinatesButton
+              coordinates={accountCoordinates(account)}
+              key={account.id}
+            />
           </p>
         </div>
         <div
@@ -116,7 +192,13 @@ export default function AccountDetailPage() {
         </div>
       ) : null}
 
-      {account.kind === "credit" ? <CreditUtilisation account={account} /> : null}
+      {account.kind === "credit" ? (
+        <CreditUtilisation
+          account={account}
+          settlementSource={settlementSource}
+          transactions={transactions}
+        />
+      ) : null}
 
       {account.kind === "offset" && linkedLoan ? (
         <section className="desk-card desk-offset-note">
