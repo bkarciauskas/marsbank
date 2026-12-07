@@ -3570,6 +3570,38 @@ a.desk-demo-flag:focus-visible {
   width: 14px;
 }
 
+.desk-copy-coordinates {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  padding: 2px 6px;
+  margin: -2px -6px;
+  background: transparent;
+  color: var(--desk-ink-soft);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--desk-text-md);
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.desk-copy-coordinates:hover,
+.desk-copy-coordinates[data-copied="true"] {
+  border-color: var(--desk-rule-strong);
+  background: var(--desk-sheet);
+  color: var(--desk-ink);
+}
+
+.desk-copy-coordinates-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--desk-ink);
+  font-size: var(--desk-text-sm);
+  font-weight: 500;
+}
+
 .desk-intro h1,
 .banking-shell .page-intro h1 {
   margin: 0;
@@ -3725,6 +3757,30 @@ a.desk-demo-flag:focus-visible {
   color: var(--blue);
 }
 
+.desk-utilisation-settlement {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  border-top: 1px solid var(--desk-rule);
+  padding: 16px 22px;
+  background: var(--desk-shade);
+}
+
+.desk-utilisation-settlement p {
+  margin: 0;
+  color: var(--desk-ink-soft);
+  font-size: var(--desk-text-sm);
+}
+
+.desk-utilisation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
 .desk-planner-view h3 {
   margin: 0;
   padding: 16px 22px 0;
@@ -3843,6 +3899,12 @@ button.desk-primary-action {
   cursor: pointer;
   font: inherit;
   color: var(--desk-sheet);
+}
+
+button.desk-primary-action:disabled,
+.banking-shell .desk-quiet-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 .banking-shell .desk .theme-toggle {

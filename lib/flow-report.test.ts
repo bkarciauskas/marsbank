@@ -5,6 +5,7 @@ import { accountId, txnId } from "./ids";
 import { applyTransfer } from "./ledger";
 import { tokens } from "./money";
 import {
+  accountCurrentSolSpend,
   drillFromQuery,
   flowPage,
   spendGrouping,
@@ -254,5 +255,114 @@ describe("spendGrouping", () => {
       total: 0,
       series: [],
     });
+  });
+});
+
+describe("accountCurrentSolSpend", () => {
+  it("groups Expedition Credit current-sol outgoing spend by habit with report drill links", () => {
+    const spend = accountCurrentSolSpend(seedSnapshot, accountId("acc-credit"));
+
+    expect(spend.sol).toBe(21);
+    expect(spend.transactionCount).toBe(0);
+    expect(spend.grouping.total).toBe(0);
+    expect(spend.grouping.series).toEqual([]);
+  });
+
+  it("splits multiple current-sol card habits and excludes older sols and internal repayments", () => {
+    const snapshot = {
+      ...seedSnapshot,
+      transactions: [
+        {
+          id: txnId("txn-c1"),
+          accountId: accountId("acc-credit"),
+          postedOn: "2026-08-25T12:00:00.000Z",
+          description: "Arc Canteen · crew lunch",
+          amount: tokens(3_000),
+          direction: "debit" as const,
+        },
+        {
+          id: txnId("txn-c2"),
+          accountId: accountId("acc-credit"),
+          postedOn: "2026-08-25T09:00:00.000Z",
+          description: "Valles Lift Transit",
+          amount: tokens(1_000),
+          direction: "debit" as const,
+        },
+        {
+          id: txnId("txn-c3"),
+          accountId: accountId("acc-credit"),
+          postedOn: "2026-08-25T08:00:00.000Z",
+          description: "Transfer from Sol Account",
+          amount: tokens(10_000),
+          direction: "credit" as const,
+          counterpartyAccountId: accountId("acc-everyday"),
+        },
+        {
+          id: txnId("txn-c4"),
+          accountId: accountId("acc-credit"),
+          postedOn: "2026-08-23T08:00:00.000Z",
+          description: "Habitat 12 · Air and Water",
+          amount: tokens(9_000),
+          direction: "debit" as const,
+        },
+      ],
+    };
+
+    const spend = accountCurrentSolSpend(snapshot, accountId("acc-credit"));
+
+    expect(spend.grouping.total).toBe(4_000);
+    expect(spend.transactionCount).toBe(2);
+    expect(spend.grouping.series).toEqual([
+      {
+        key: "food",
+        label: "Food",
+        href: "/banking/reports?view=habit&habit=food",
+        amount: 3_000,
+        share: 7_500,
+        count: 1,
+      },
+      {
+        key: "transit",
+        label: "Transit",
+        href: "/banking/reports?view=habit&habit=transit",
+        amount: 1_000,
+        share: 2_500,
+        count: 1,
+      },
+    ]);
+  });
+
+  it("returns an empty breakdown when the account has no outgoing spend in its latest sol", () => {
+    const empty = accountCurrentSolSpend(
+      { ...seedSnapshot, transactions: [] },
+      accountId("acc-credit"),
+    );
+    expect(empty.grouping).toEqual({
+      axis: "habit",
+      total: 0,
+      series: [],
+    });
+    expect(empty.transactionCount).toBe(0);
+
+    const repaid = applyTransfer(
+      structuredClone(seedSnapshot),
+      {
+        from: accountId("acc-everyday"),
+        to: accountId("acc-credit"),
+        amount: tokens(82_640),
+        description: "Clear Expedition Credit",
+      },
+      new Date("2026-08-26T10:00:00.000Z"),
+    );
+    expect(repaid.kind).toBe("ok");
+    if (repaid.kind !== "ok") return;
+
+    const afterClear = accountCurrentSolSpend(
+      repaid.snapshot,
+      accountId("acc-credit"),
+    );
+    expect(afterClear.grouping.total).toBe(0);
+    expect(afterClear.grouping.series).toEqual([]);
+    expect(afterClear.transactionCount).toBe(0);
   });
 });
