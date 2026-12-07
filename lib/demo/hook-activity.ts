@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { isMissingPath } from "./fs-errors";
 import { inTree, type DemoWorkspace } from "./workspace";
 
 export type HookActivityEntry = {
@@ -55,13 +56,4 @@ function parseEntry(line: string): HookActivityEntry | null {
   } catch {
     return null;
   }
-}
-
-function isMissingPath(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    error.code === "ENOENT"
-  );
 }

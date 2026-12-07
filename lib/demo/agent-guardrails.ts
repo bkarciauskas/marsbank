@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { hasFsErrorCode, isMissingPath } from "./fs-errors";
 import { installedHooksJson } from "./install-hooks";
 import type { DemoScenarioId } from "./scenarios";
 import {
@@ -51,15 +52,6 @@ export function isPlantedAgentRouteSource(source: string): boolean {
   return source.includes(plantedRouteMarker);
 }
 
-function missing(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    error.code === "ENOENT"
-  );
-}
-
 function readTargetText(workspace: DemoWorkspace, relativePath: string): string {
   return fs.readFileSync(inTree(workspace, relativePath), "utf8");
 }
@@ -82,14 +74,7 @@ export async function withAgentLock<T>(
     try {
       fd = fs.openSync(lockPath, "wx");
     } catch (error) {
-      if (
-        !(
-          typeof error === "object" &&
-          error !== null &&
-          "code" in error &&
-          error.code === "EEXIST"
-        )
-      ) {
+      if (!hasFsErrorCode(error, "EEXIST")) {
         throw error;
       }
       if (Date.now() - started > 30_000) {
@@ -135,7 +120,7 @@ function revertAgentVerify(workspace: DemoWorkspace): void {
   try {
     source = readTargetText(workspace, agentAccountsFile);
   } catch (error) {
-    if (missing(error)) return;
+    if (isMissingPath(error)) return;
     throw error;
   }
   if (!source.includes(plantedHeading)) return;
