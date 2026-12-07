@@ -36,6 +36,22 @@ function toRepoPath(fullPath: string): string {
   return relative(repoRoot, fullPath).split(sep).join("/");
 }
 
+function bankingSourceFiles(): string[] {
+  return [
+    join(repoRoot, "app", "banking"),
+    join(repoRoot, "components", "banking"),
+  ]
+    .flatMap((dir) =>
+      walkFiles(
+        dir,
+        (file) =>
+          /\.(?:ts|tsx|css)$/.test(file) && !/\.test\.(?:ts|tsx)$/.test(file),
+      ),
+    )
+    .map(toRepoPath)
+    .sort();
+}
+
 const HTTP_METHODS = ["GET", "POST", "PATCH", "PUT", "DELETE"] as const;
 const EXEMPT_API_PREFIXES = ["app/api/session/", "app/api/demo/"];
 
@@ -98,6 +114,57 @@ describe("architecture and domain invariants", () => {
           response.status,
           `${method} ${route} must return 401 without a demo session cookie`,
         ).toBe(401);
+      }
+    }
+  });
+
+  it("rejects malformed or non-object JSON with 400 across mutating API routes", async () => {
+    const routes = walkFiles(join(repoRoot, "app", "api"), (file) =>
+      /[\\/]route\.ts$/.test(file),
+    )
+      .map(toRepoPath)
+      .filter((route) => !route.startsWith("app/api/demo/"))
+      .filter((route) => {
+        if (route !== agentRouteFile) return true;
+        try {
+          return !isPlantedAgentRouteSource(
+            readFileSync(join(repoRoot, route), "utf8"),
+          );
+        } catch {
+          return false;
+        }
+      })
+      .sort();
+
+    expect(routes).toContain("app/api/session/route.ts");
+    const bodyMethods = ["POST", "PATCH", "PUT"] as const;
+
+    for (const route of routes) {
+      const mod = (await import(join(repoRoot, route))) as Record<
+        string,
+        unknown
+      >;
+      for (const method of bodyMethods) {
+        if (typeof mod[method] !== "function") continue;
+        const handler = mod[method] as (req: NextRequest) => Promise<Response>;
+        for (const [label, body] of [
+          ["malformed JSON", "{not-json"],
+          ["null JSON", "null"],
+        ] as const) {
+          const request = new NextRequest(`http://localhost/${route}`, {
+            method,
+            headers: {
+              "Content-Type": "application/json",
+              cookie: "marsbank-demo-session=cameron",
+            },
+            body,
+          });
+          const response = await handler(request);
+          expect(
+            response.status,
+            `${method} ${route} must return 400 for ${label}`,
+          ).toBe(400);
+        }
       }
     }
   });
@@ -254,18 +321,56 @@ describe("architecture and domain invariants", () => {
       ),
     ).toEqual([]);
 
-    const bankingFiles = walkFiles(
-      join(repoRoot, "components", "banking"),
-      (file) =>
-        /\.(?:ts|tsx|css)$/.test(file) && !/\.test\.(?:ts|tsx)$/.test(file),
-    )
-      .map(toRepoPath)
-      .sort();
+    const bankingFiles = bankingSourceFiles();
 
     expect(bankingFiles.length).toBeGreaterThan(0);
 
     const violations = bankingFiles.flatMap((relPath) =>
       findSignalBlueViolations(relPath, readFileSync(join(repoRoot, relPath), "utf8")),
+    );
+    expect(violations).toEqual([]);
+  });
+
+  it("keeps Orbital Registry CSS tokens out of /banking surfaces and components", () => {
+    const orbitalRegistryToken =
+      /var\(\s*(--(?:paper|ink|ink-soft|mineral|line|muted|display|sheet|wash|nav-rule|rule-soft|utility))\b/g;
+
+    function findOrbitalTokenViolations(relPath: string, source: string): string[] {
+      const cleaned = relPath.endsWith(".css")
+        ? source.replace(/\/\*[\s\S]*?\*\//g, "")
+        : source;
+      const found = [...new Set([...cleaned.matchAll(orbitalRegistryToken)].map((match) => match[1]))];
+      return found.map(
+        (token) =>
+          `${relPath}: references Orbital Registry token ${token} (use --desk-* tokens from .banking-shell in app/globals.css instead)`,
+      );
+    }
+
+    expect(
+      findOrbitalTokenViolations(
+        "components/banking/reports-surface.css",
+        `.reports-ledger-link { color: var(--paper); font-family: var(--display); }`,
+      ),
+    ).toHaveLength(2);
+    expect(
+      findOrbitalTokenViolations(
+        "components/banking/spend-grouping.tsx",
+        `const AXIS = { other: "var(--muted)" };`,
+      ),
+    ).toHaveLength(1);
+    expect(
+      findOrbitalTokenViolations(
+        "components/banking/cards-surface.css",
+        `.banking-shell .cards-page { color: var(--desk-ink); }`,
+      ),
+    ).toEqual([]);
+
+    const bankingFiles = bankingSourceFiles();
+    expect(bankingFiles).toContain("app/banking/accounts/[accountId]/page.tsx");
+    expect(bankingFiles).toContain("components/banking/reports-surface.css");
+
+    const violations = bankingFiles.flatMap((relPath) =>
+      findOrbitalTokenViolations(relPath, readFileSync(join(repoRoot, relPath), "utf8")),
     );
     expect(violations).toEqual([]);
   });
@@ -371,7 +476,7 @@ describe("architecture and domain invariants", () => {
     }
   });
 
-  it("isolates live demo workspaces, demo paths, and demo ledger faults", () => {
+  it("isolates live demo workspaces, demo paths, and demo ledger faults", async () => {
     const demoLibFiles = walkFiles(join(repoRoot, "lib", "demo"), (file) =>
       file.endsWith(".ts") && !file.endsWith(".test.ts"),
     )
@@ -389,6 +494,32 @@ describe("architecture and domain invariants", () => {
         );
       }
     }
+
+    const demoHookFiles = walkFiles(
+      join(repoRoot, "demo"),
+      (file) => /\.(?:mjs|js|ts|tsx)$/.test(file) && !/\.test\.(?:ts|tsx)$/.test(file),
+    )
+      .map(toRepoPath)
+      .sort();
+    expect(demoHookFiles).toContain("demo/cursor-hooks/append-activity.mjs");
+
+    for (const file of demoHookFiles) {
+      const source = readFileSync(join(repoRoot, file), "utf8");
+      expect(source, `${file} must not branch on process.env.VITEST`).not.toMatch(
+        /\bprocess\.env\.VITEST\b/,
+      );
+      expect(
+        source,
+        `${file} must not reference removed Vitest demo sandbox paths`,
+      ).not.toMatch(/hooks-vitest|scoped-context-vitest|demo-activity\.test\.jsonl/);
+    }
+
+    const { activityPath } = (await import(
+      join(repoRoot, "demo", "cursor-hooks", "append-activity.mjs")
+    )) as { activityPath: string };
+    expect(activityPath.replace(/\\/g, "/")).toMatch(
+      /\/demo-activity\.jsonl$/,
+    );
 
     const scopedFiles = ["app", "components", "lib"].flatMap((dir) =>
       walkFiles(join(repoRoot, dir), (file) => /\.(?:ts|tsx)$/.test(file)),
