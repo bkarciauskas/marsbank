@@ -1,0 +1,145 @@
+import { spawn } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { delimiter, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+export const DEFAULT_HOST = "127.0.0.1";
+export const DEFAULT_DIST_DIR = ".next-e2e";
+export const TRACKED_WHILE_DEV = ["next-env.d.ts", "tsconfig.json"];
+export const MAX_LOG_CHARS = 80_000;
+export const TRIMMED_LOG_CHARS = 40_000;
+
+export function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export function appendLog(current, chunk) {
+  const next = current + chunk.toString();
+  return next.length > MAX_LOG_CHARS ? next.slice(-TRIMMED_LOG_CHARS) : next;
+}
+
+export function createTrackedSnapshot(
+  rootDir = repoRoot,
+  files = TRACKED_WHILE_DEV,
+) {
+  const snapshots = new Map(
+    files.map((file) => [file, readFileSync(join(rootDir, file))]),
+  );
+
+  return function restoreTracked() {
+    for (const [file, contents] of snapshots) {
+      writeFileSync(join(rootDir, file), contents);
+    }
+  };
+}
+
+export async function waitForLogin(
+  child,
+  baseUrl,
+  {
+    timeoutMs = 120_000,
+    pollIntervalMs = 400,
+    fetchImpl = fetch,
+    sleepImpl = sleep,
+    now = Date.now,
+  } = {},
+) {
+  const deadline = now() + timeoutMs;
+  let last = "no response yet";
+  while (now() < deadline) {
+    if (child.exitCode !== null) {
+      throw new Error(
+        `Next exited (${child.exitCode}) before /login was ready. Last: ${last}`,
+      );
+    }
+    try {
+      const response = await fetchImpl(`${baseUrl}/login`);
+      if (response.status === 200) return;
+      last = `HTTP ${response.status}`;
+    } catch (error) {
+      last = error instanceof Error ? error.message : String(error);
+    }
+    await sleepImpl(pollIntervalMs);
+  }
+  throw new Error(`Timed out waiting for ${baseUrl}/login. Last: ${last}`);
+}
+
+export function stopProcess(
+  child,
+  killProcess = process.kill.bind(process),
+  signal = "SIGTERM",
+) {
+  if (!child.pid || child.exitCode !== null) return;
+  try {
+    killProcess(-child.pid, signal);
+  } catch {
+    child.kill(signal);
+  }
+}
+
+export function startDevServer({
+  port,
+  host = DEFAULT_HOST,
+  distDir = DEFAULT_DIST_DIR,
+  rootDir = repoRoot,
+}) {
+  const restoreTracked = createTrackedSnapshot(rootDir);
+  const baseUrl = `http://${host}:${port}`;
+  const nextBin = join(rootDir, "node_modules", "next", "dist", "bin", "next");
+  const child = spawn(
+    process.execPath,
+    [nextBin, "dev", "--hostname", host, "--port", String(port)],
+    {
+      cwd: rootDir,
+      env: {
+        ...process.env,
+        PATH: `${dirname(process.execPath)}${delimiter}${process.env.PATH ?? ""}`,
+        NEXT_TELEMETRY_DISABLED: "1",
+        MARSBANK_NEXT_DIST_DIR: distDir,
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+      detached: true,
+    },
+  );
+
+  let log = "";
+  const collect = (chunk) => {
+    log = appendLog(log, chunk);
+  };
+  child.stdout?.on("data", collect);
+  child.stderr?.on("data", collect);
+
+  let stopped = false;
+  async function stop() {
+    if (stopped) return;
+    stopped = true;
+    const exited =
+      child.exitCode !== null
+        ? Promise.resolve()
+        : new Promise((resolve) => {
+            const timer = setTimeout(resolve, 5_000);
+            timer.unref?.();
+            child.once("exit", () => {
+              clearTimeout(timer);
+              resolve();
+            });
+          });
+    stopProcess(child);
+    await exited;
+    if (child.exitCode === null) {
+      stopProcess(child, process.kill.bind(process), "SIGKILL");
+    }
+    restoreTracked();
+  }
+
+  return {
+    baseUrl,
+    host,
+    port,
+    child,
+    waitForLogin: (options) => waitForLogin(child, baseUrl, options),
+    recentLog: (chars = 4000) => log.slice(-chars),
+    stop,
+  };
+}
