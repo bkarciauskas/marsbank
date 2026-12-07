@@ -155,6 +155,48 @@ describe("AccountDetailPage", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("renders copyable coordinates across account types", () => {
+    for (const [id, coordinates] of [
+      ["acc-reserve", "MARS-001 · 2047 1903"],
+      ["acc-habitat-loan", "MARS-001 · 7702 0418"],
+      ["acc-credit", "MARS-001 · •••• 9072"],
+    ] as const) {
+      const rendered = renderDetail(id);
+      expect(
+        screen.getByRole("button", {
+          name: `Copy account coordinates ${coordinates}`,
+        }),
+      ).toBeInTheDocument();
+      rendered.unmount();
+    }
+  });
+
+  it("shows Expedition Credit utilisation, current-sol habit spend, and settlement actions", () => {
+    renderDetail("acc-credit");
+
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Credit utilisation" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Sol 21 card spend" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("link", { name: /Transit, 100%, −8,960 MT/i })[0],
+    ).toHaveAttribute("href", "/banking/reports?view=habit&habit=transit");
+    expect(
+      screen.getByRole("link", { name: "Clear balance" }),
+    ).toHaveAttribute(
+      "href",
+      "/banking/transfer?from=acc-everyday&to=acc-credit&amount=82640&note=Clear+Expedition+Credit",
+    );
+    expect(
+      screen.getByRole("link", { name: "Pay custom amount" }),
+    ).toHaveAttribute(
+      "href",
+      "/banking/transfer?from=acc-everyday&to=acc-credit&note=Payment+to+Expedition+Credit",
+    );
+  });
+
   it("explains a missing account on the desk", () => {
     renderDetail("acc-missing");
 
