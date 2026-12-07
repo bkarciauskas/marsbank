@@ -3,16 +3,6 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import HomePage from "./page";
 
-vi.mock("next/image", () => ({
-  default: ({
-    alt,
-    src,
-  }: {
-    alt: string;
-    src: string;
-  }) => <img alt={alt} src={src} />,
-}));
-
 describe("HomePage", () => {
   beforeEach(() => {
     vi.stubGlobal(
