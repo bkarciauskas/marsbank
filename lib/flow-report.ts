@@ -1,6 +1,7 @@
 import type { Account, BankSnapshot, Transaction } from "./domain";
-import { txnId, type TxnId } from "./ids";
+import { txnId, type AccountId, type TxnId } from "./ids";
 import { tokens, type TokenAmount } from "./money";
+import { LEDGER_SOL, latestPostedTime, solsBeforeLatest } from "./sol";
 
 export const HABITS = [
   "habitat",
@@ -106,6 +107,12 @@ export type SpendGrouping = {
   series: readonly SpendSeries[];
 };
 
+export type AccountSolSpend = {
+  sol: number;
+  grouping: SpendGrouping;
+  transactionCount: number;
+};
+
 const HABIT_SET: ReadonlySet<string> = new Set(HABITS);
 
 const HABIT_LABEL = {
@@ -174,6 +181,45 @@ export function drillFromQuery(query: {
 export function flowPage(snapshot: BankSnapshot, drill: DrillView): FlowPage {
   const report = reduceFlow(classifyAll(snapshot));
   return { report, slice: selectSlice(report, drill) };
+}
+
+export function accountCurrentSolSpend(
+  snapshot: BankSnapshot,
+  targetAccountId: AccountId,
+): AccountSolSpend {
+  const accountTransactions = snapshot.transactions.filter(
+    (transaction) => transaction.accountId === targetAccountId,
+  );
+  if (accountTransactions.length === 0) {
+    return {
+      sol: LEDGER_SOL,
+      grouping: { axis: "habit", total: tokens(0), series: [] },
+      transactionCount: 0,
+    };
+  }
+
+  const latestPostedAt = latestPostedTime(
+    snapshot.transactions.map((transaction) => transaction.postedOn),
+  );
+  const currentSolTransactions = accountTransactions.filter(
+    (transaction) =>
+      solsBeforeLatest(transaction.postedOn, latestPostedAt) === 0,
+  );
+  const movements = currentSolTransactions.map((transaction) =>
+    classifyMovement(transaction, snapshot.accounts),
+  );
+  const report = reduceFlow(movements);
+  const grouping = spendGrouping(report, "habit");
+  const transactionCount = grouping.series.reduce(
+    (sum, row) => sum + row.count,
+    0,
+  );
+
+  return {
+    sol: LEDGER_SOL,
+    grouping,
+    transactionCount,
+  };
 }
 
 export function spendGrouping(
