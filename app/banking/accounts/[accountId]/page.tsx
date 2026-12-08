@@ -1,15 +1,12 @@
 "use client";
 
-import { ArrowLeft, ArrowLeftRight, Home } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, Copy, Home } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { CopyCoordinates } from "@/components/banking/copy-coordinates";
 import { CreditUtilisation } from "@/components/banking/credit-utilisation";
 import { LoanOffsetPlanner } from "@/components/banking/loan-offset-planner";
-import { SpendGroupingPanel } from "@/components/banking/spend-grouping";
 import { TransactionList } from "@/components/banking/transaction-list";
 import type { Account } from "@/lib/domain";
-import { accountCurrentSolSpend } from "@/lib/flow-report";
 import {
   availableBalance,
   displayBalance,
@@ -65,17 +62,9 @@ export default function AccountDetailPage() {
     account.kind === "loan" ? offsetAccounts(snapshot, account.id) : [];
   const position =
     account.kind === "loan" ? loanPosition(snapshot, account.id) : undefined;
-  const creditSolSpend =
-    account.kind === "credit"
-      ? accountCurrentSolSpend(snapshot, account.id)
-      : undefined;
   const repaymentSource = linkedOffsets[0];
   const figure = heroFigure(account);
   const canSend = account.kind !== "loan";
-  const sendActionClass =
-    account.kind === "credit" && account.owed > 0
-      ? "desk-quiet-action"
-      : "desk-primary-action";
   const canOpenLoan = account.kind === "offset" && linkedLoan;
 
   return (
@@ -87,9 +76,8 @@ export default function AccountDetailPage() {
         <div>
           <h1>{account.name}</h1>
           <p>
-            <span>{account.productName}</span>
-            <span aria-hidden="true">·</span>
-            <CopyCoordinates branch={account.branch} number={account.number} />
+            {account.productName} · {account.branch} · {account.number}{" "}
+            <Copy aria-hidden="true" />
           </p>
         </div>
         <div
@@ -111,7 +99,7 @@ export default function AccountDetailPage() {
         <div className="desk-account-actions">
           {canSend ? (
             <Link
-              className={sendActionClass}
+              className="desk-primary-action"
               href={`/banking/transfer?from=${account.id}`}
             >
               <ArrowLeftRight aria-hidden="true" /> Send tokens
@@ -128,18 +116,7 @@ export default function AccountDetailPage() {
         </div>
       ) : null}
 
-      {account.kind === "credit" ? (
-        <CreditUtilisation account={account} accounts={snapshot.accounts} />
-      ) : null}
-
-      {account.kind === "credit" && creditSolSpend ? (
-        <SpendGroupingPanel
-          copy="Outgoing card spend in the current sol, grouped by habit."
-          emptyCopy={`No card spend posted in Sol ${creditSolSpend.sol}.`}
-          grouping={creditSolSpend.grouping}
-          title={`Sol ${creditSolSpend.sol} card spend`}
-        />
-      ) : null}
+      {account.kind === "credit" ? <CreditUtilisation account={account} /> : null}
 
       {account.kind === "offset" && linkedLoan ? (
         <section className="desk-card desk-offset-note">

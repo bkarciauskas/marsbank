@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { SpendGrouping, SpendSeries } from "@/lib/flow-report";
 import { groupTokens } from "@/lib/money";
-import "./reports-surface.css";
 
 const HABIT_SWATCH = {
   habitat: "var(--blue)",
@@ -63,12 +62,10 @@ export function SpendGroupingPanel({
   grouping,
   title,
   copy,
-  emptyCopy = "No outgoing spend on this register yet.",
 }: {
   grouping: SpendGrouping;
   title: string;
   copy: string;
-  emptyCopy?: string;
 }) {
   return (
     <section className="desk-card">
@@ -81,7 +78,7 @@ export function SpendGroupingPanel({
         </div>
       </div>
       {grouping.series.length === 0 ? (
-        <p className="reports-pending">{emptyCopy}</p>
+        <p className="reports-pending">No outgoing spend on this register yet.</p>
       ) : (
         <>
           <p className="sr-only">{plotLabel(grouping)}</p>
