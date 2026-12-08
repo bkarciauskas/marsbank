@@ -5,8 +5,56 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { TransactionList } from "@/components/banking/transaction-list";
+import type { Account, Transaction } from "@/lib/domain";
 import { statementCsv, type StatementCsv } from "@/lib/statement-csv";
 import { useBank } from "@/lib/store";
+
+function accountHaystack(account: Account): string[] {
+  return [account.name, account.productName];
+}
+
+function movementMatches(
+  transaction: Transaction,
+  accounts: readonly Account[],
+  needle: string,
+): boolean {
+  if (transaction.description.toLowerCase().includes(needle)) {
+    return true;
+  }
+
+  const account = accounts.find((entry) => entry.id === transaction.accountId);
+  if (
+    account &&
+    accountHaystack(account).some((field) => field.toLowerCase().includes(needle))
+  ) {
+    return true;
+  }
+
+  if (transaction.counterpartyAccountId) {
+    const counterparty = accounts.find(
+      (entry) => entry.id === transaction.counterpartyAccountId,
+    );
+    if (
+      counterparty &&
+      accountHaystack(counterparty).some((field) => field.toLowerCase().includes(needle))
+    ) {
+      return true;
+    }
+  }
+
+  if (transaction.payee) {
+    const payeeFields = [
+      transaction.payee.displayName,
+      transaction.payee.id,
+      transaction.payee.institution,
+    ].filter((field): field is string => field !== undefined);
+    if (payeeFields.some((field) => field.toLowerCase().includes(needle))) {
+      return true;
+    }
+  }
+
+  return false;
+}
 
 function saveFile(file: StatementCsv): void {
   const url = URL.createObjectURL(
@@ -27,7 +75,7 @@ function ActivityRegister() {
     needle.length === 0
       ? snapshot.transactions
       : snapshot.transactions.filter((transaction) =>
-          transaction.description.toLowerCase().includes(needle),
+          movementMatches(transaction, snapshot.accounts, needle),
         );
 
   return (
