@@ -13,10 +13,8 @@ import type { AccountId, PaymentRequestId } from "@/lib/ids";
 import {
   availableBalance,
   needsStepUp,
-  resolveTransferPrefill,
   SOL_SEND_LIMIT,
   solSendRemaining,
-  TRANSFER_NOTE_MAX_LENGTH,
   PAYID_STEP_UP_THRESHOLD,
 } from "@/lib/ledger";
 import { formatTokens, parseTokenInput, type TokenAmount } from "@/lib/money";
@@ -139,22 +137,33 @@ export function TransferForm() {
     () => snapshot.accounts.filter((account) => account.kind !== "loan"),
     [snapshot.accounts],
   );
-  const prefill = resolveTransferPrefill(snapshot.accounts, {
-    from: searchParams.get("from"),
-    to: searchParams.get("to"),
-    amount: searchParams.get("amount"),
-    note: searchParams.get("note"),
-  });
-  const initialDestination = prefill.to;
+  const requestedSource = searchParams.get("from");
+  const fallbackSource = sources[0];
+  if (!fallbackSource) {
+    throw new Error("This register has no account that can send tokens.");
+  }
+  const initialSource =
+    sources.find((account) => account.id === requestedSource)?.id ??
+    fallbackSource.id;
+  const initialDestination =
+    snapshot.accounts.find((account) => account.id !== initialSource)?.id ??
+    fallbackSource.id;
+  const requestedTo = snapshot.accounts.find(
+    (account) => account.id === searchParams.get("to"),
+  );
+  const requestedAmount = parseTokenInput(searchParams.get("amount") ?? "");
   const [state, setState] = useState<TransferState>({
     step: "collect",
-    destination: prefill.destination,
-    from: prefill.from,
-    to: prefill.to,
+    destination: requestedTo ? "own" : "payid",
+    from: initialSource,
+    to: requestedTo?.id ?? initialDestination,
     payId: "",
     requestTarget: "",
-    amountInput: prefill.amountInput,
-    description: prefill.description,
+    amountInput:
+      requestedAmount !== null && requestedAmount > 0
+        ? String(requestedAmount)
+        : "",
+    description: "",
   });
 
   const openIncoming = useMemo(
@@ -968,7 +977,7 @@ export function TransferForm() {
               Transfer reference
               <input
                 id="transfer-description"
-                maxLength={TRANSFER_NOTE_MAX_LENGTH}
+                maxLength={60}
                 onChange={(event) =>
                   setState({ ...state, description: event.target.value })
                 }

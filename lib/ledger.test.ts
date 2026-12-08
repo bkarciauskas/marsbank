@@ -6,7 +6,6 @@ import {
   applyPayIdTransfer,
   applyTransfer,
   availableBalance,
-  canClearBalance,
   creditUtilisation,
   displayBalance,
   loanPosition,
@@ -14,13 +13,10 @@ import {
   registerPosition,
   offsetAccounts,
   offsetTotal,
-  resolveTransferPrefill,
   sentThisSol,
   setCardStatus,
-  settlementSource,
   SOL_SEND_LIMIT,
   solSendRemaining,
-  TRANSFER_NOTE_MAX_LENGTH,
   PAYID_STEP_UP_THRESHOLD,
 } from "./ledger";
 import { tokens } from "./money";
@@ -356,108 +352,5 @@ describe("PayID send limits", () => {
       creditUtilisation({ ...credit, limit: tokens(0), owed: tokens(0) })
         .basisPoints,
     ).toBe(0);
-  });
-});
-
-describe("credit settlement source and transfer prefill", () => {
-  it("picks the first funded deposit or offset account that covers the full owed balance", () => {
-    const source = settlementSource(seedSnapshot.accounts, tokens(82_640));
-
-    expect(source?.id).toBe("acc-everyday");
-    expect(canClearBalance(source, tokens(82_640))).toBe(true);
-  });
-
-  it("picks a later deposit or offset account when the first cannot cover the full balance", () => {
-    const accounts = seedSnapshot.accounts.map((account) =>
-      account.id === "acc-everyday" && account.kind === "offset"
-        ? { ...account, available: tokens(20_000), current: tokens(20_000) }
-        : account,
-    );
-
-    const source = settlementSource(accounts, tokens(82_640));
-    expect(source?.id).toBe("acc-reserve");
-    expect(canClearBalance(source, tokens(82_640))).toBe(true);
-  });
-
-  it("falls back to the highest positive deposit or offset balance when none covers full owed", () => {
-    const accounts = seedSnapshot.accounts.map((account) => {
-      if (account.id === "acc-everyday" && account.kind === "offset") {
-        return { ...account, available: tokens(15_000), current: tokens(15_000) };
-      }
-      if (account.id === "acc-reserve" && account.kind === "offset") {
-        return { ...account, available: tokens(42_000), current: tokens(42_000) };
-      }
-      if (account.id === "acc-offset" && account.kind === "offset") {
-        return { ...account, available: tokens(0), current: tokens(0) };
-      }
-      return account;
-    });
-
-    const source = settlementSource(accounts, tokens(82_640));
-    expect(source?.id).toBe("acc-reserve");
-    expect(canClearBalance(source, tokens(82_640))).toBe(false);
-  });
-
-  it("returns null when no deposit or offset account has positive available tokens", () => {
-    const accounts = seedSnapshot.accounts.map((account) =>
-      account.kind === "offset" ||
-      account.kind === "transaction" ||
-      account.kind === "savings"
-        ? { ...account, available: tokens(0), current: tokens(0) }
-        : account,
-    );
-
-    const source = settlementSource(accounts, tokens(82_640));
-    expect(source).toBeNull();
-    expect(canClearBalance(source, tokens(82_640))).toBe(false);
-  });
-
-  it("reports cannot clear when owed is zero", () => {
-    const source = settlementSource(seedSnapshot.accounts, tokens(0));
-
-    expect(source?.id).toBe("acc-reserve");
-    expect(canClearBalance(source, tokens(0))).toBe(false);
-  });
-
-  it("resolves own-account transfer prefill with note clamped to 60 chars and no source/destination collision", () => {
-    const longNote = `  ${"A".repeat(80)}  `;
-    const settled = resolveTransferPrefill(seedSnapshot.accounts, {
-      from: "acc-everyday",
-      to: "acc-credit",
-      amount: "82,640",
-      note: longNote,
-    });
-
-    expect(settled).toEqual({
-      destination: "own",
-      from: "acc-everyday",
-      to: "acc-credit",
-      amountInput: "82640",
-      description: "A".repeat(TRANSFER_NOTE_MAX_LENGTH),
-    });
-
-    const implicitCollision = resolveTransferPrefill(seedSnapshot.accounts, {
-      to: "acc-everyday",
-    });
-    expect(implicitCollision.destination).toBe("own");
-    expect(implicitCollision.to).toBe("acc-everyday");
-    expect(implicitCollision.from).not.toBe("acc-everyday");
-
-    const explicitCollision = resolveTransferPrefill(seedSnapshot.accounts, {
-      from: "acc-credit",
-      to: "acc-credit",
-    });
-    expect(explicitCollision.destination).toBe("own");
-    expect(explicitCollision.to).toBe("acc-credit");
-    expect(explicitCollision.from).not.toBe("acc-credit");
-
-    const loanFromCollision = resolveTransferPrefill(seedSnapshot.accounts, {
-      from: "acc-habitat-loan",
-      to: "acc-everyday",
-      amount: "0",
-    });
-    expect(loanFromCollision.from).not.toBe("acc-everyday");
-    expect(loanFromCollision.to).toBe("acc-everyday");
-    expect(loanFromCollision.amountInput).toBe("");
   });
 });

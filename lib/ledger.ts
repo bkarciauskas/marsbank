@@ -3,7 +3,6 @@ import type {
   BankSnapshot,
   CardStatus,
   CreditAccount,
-  DepositAccount,
   OffsetAccount,
   PayIdCredit,
   PayIdTransferCommand,
@@ -14,19 +13,12 @@ import type {
 import type { AccountId, CardId } from "./ids";
 import { txnId } from "./ids";
 import type { LoanPosition } from "./loan-projection";
-import {
-  addTokens,
-  parseTokenInput,
-  subtractTokens,
-  tokens,
-  type TokenAmount,
-} from "./money";
+import { addTokens, subtractTokens, tokens, type TokenAmount } from "./money";
 import { payIdLabel } from "./payid";
 import { solIndex } from "./sol";
 
 export const SOL_SEND_LIMIT = tokens(250_000);
 export const PAYID_STEP_UP_THRESHOLD = tokens(50_000);
-export const TRANSFER_NOTE_MAX_LENGTH = 60;
 
 export function needsStepUp(amount: TokenAmount): boolean {
   return amount > PAYID_STEP_UP_THRESHOLD;
@@ -113,89 +105,6 @@ export function creditUtilisation(account: CreditAccount): CreditUtilisation {
       account.limit > 0
         ? Math.round((account.owed * 10_000) / account.limit)
         : 0,
-  };
-}
-
-export type FundingAccount = DepositAccount | OffsetAccount;
-
-export function settlementSource(
-  accounts: readonly Account[],
-  owed: TokenAmount,
-): FundingAccount | null {
-  const funding = accounts.filter(
-    (account): account is FundingAccount =>
-      account.kind === "transaction" ||
-      account.kind === "savings" ||
-      account.kind === "offset",
-  );
-  if (owed > 0) {
-    const covering = funding.find((account) => account.available >= owed);
-    if (covering) return covering;
-  }
-  let best: FundingAccount | null = null;
-  for (const account of funding) {
-    if (account.available > 0 && (!best || account.available > best.available)) {
-      best = account;
-    }
-  }
-  return best;
-}
-
-export function canClearBalance(
-  source: FundingAccount | null,
-  owed: TokenAmount,
-): boolean {
-  return owed > 0 && source !== null && source.available >= owed;
-}
-
-export type TransferPrefill = {
-  destination: "own" | "payid";
-  from: AccountId;
-  to: AccountId;
-  amountInput: string;
-  description: string;
-};
-
-export function resolveTransferPrefill(
-  accounts: readonly Account[],
-  query: {
-    from?: string | null;
-    to?: string | null;
-    amount?: string | null;
-    note?: string | null;
-  },
-): TransferPrefill {
-  const sources = accounts.filter((account) => account.kind !== "loan");
-  const fallbackSource = sources[0];
-  if (!fallbackSource) {
-    throw new Error("This register has no account that can send tokens.");
-  }
-
-  const validTo = accounts.find((account) => account.id === query.to);
-  const validFrom = sources.find((account) => account.id === query.from);
-  const from =
-    validFrom && validFrom.id !== validTo?.id
-      ? validFrom.id
-      : (sources.find((account) => account.id !== validTo?.id)?.id ??
-        fallbackSource.id);
-  const to =
-    validTo && validTo.id !== from
-      ? validTo.id
-      : (accounts.find((account) => account.id !== from)?.id ??
-        fallbackSource.id);
-  const parsedAmount = parseTokenInput(query.amount ?? "");
-  const amountInput =
-    parsedAmount !== null && parsedAmount > 0 ? String(parsedAmount) : "";
-  const description = (query.note ?? "")
-    .trim()
-    .slice(0, TRANSFER_NOTE_MAX_LENGTH);
-
-  return {
-    destination: validTo ? "own" : "payid",
-    from,
-    to,
-    amountInput,
-    description,
   };
 }
 

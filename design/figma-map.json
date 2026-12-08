@@ -86,10 +86,6 @@
         "9:47"
       ]
     },
-    "components/banking/copy-coordinates.tsx": {
-      "status": "missing-in-figma",
-      "note": "Copyable account coordinates control on account detail pages (MARS-5)."
-    },
     "components/banking/credit-utilisation.tsx": {
       "figma": [
         "2006:2994"
