@@ -5,8 +5,26 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { TransactionList } from "@/components/banking/transaction-list";
+import type { Account, Transaction } from "@/lib/domain";
 import { statementCsv, type StatementCsv } from "@/lib/statement-csv";
 import { useBank } from "@/lib/store";
+
+function transactionMatchesNeedle(
+  transaction: Transaction,
+  accounts: Account[],
+  needle: string,
+): boolean {
+  if (transaction.description.toLowerCase().includes(needle)) {
+    return true;
+  }
+  const account = accounts.find((entry) => entry.id === transaction.accountId);
+  return (
+    account !== undefined &&
+    [account.name, account.productName].some((field) =>
+      field.toLowerCase().includes(needle),
+    )
+  );
+}
 
 function saveFile(file: StatementCsv): void {
   const url = URL.createObjectURL(
@@ -27,7 +45,7 @@ function ActivityRegister() {
     needle.length === 0
       ? snapshot.transactions
       : snapshot.transactions.filter((transaction) =>
-          transaction.description.toLowerCase().includes(needle),
+          transactionMatchesNeedle(transaction, snapshot.accounts, needle),
         );
 
   return (
