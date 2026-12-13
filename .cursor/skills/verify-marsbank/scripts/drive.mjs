@@ -590,8 +590,13 @@ async function driveSettings(page, baseUrl, dir, residentKey) {
   await page.locator("a.desk-customer").click();
   await page.waitForURL("**/banking/settings");
   await page.getByRole("heading", { level: 1, name: "Settings" }).waitFor();
-  await page.getByText(resident.email).waitFor();
+  await page.getByText(resident.email).first().waitFor();
   await page.getByText(resident.member).waitFor();
+  await page
+    .getByRole("heading", { level: 2, name: "PayID & transfer limits" })
+    .waitFor();
+  await page.getByText("250,000 tokens").waitFor();
+  await page.getByText("Over 50,000 tokens").waitFor();
   const profile = await capture(page, dir, "01-settings");
   await page.getByRole("button", { name: "Restore shared demo" }).click();
   await page.getByRole("button", { name: "Restore all registers" }).click();

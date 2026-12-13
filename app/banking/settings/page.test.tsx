@@ -86,6 +86,33 @@ describe("SettingsPage", () => {
     expect(screen.getByRole("button", { name: "Light" })).toBeInTheDocument();
   });
 
+  it("shows PayID coordinates and daily sol send limits for the signed-in resident", () => {
+    const { container } = render(
+      <BankProvider customerSlug="aaron">
+        <SettingsPage />
+      </BankProvider>,
+    );
+
+    const headings = Array.from(container.querySelectorAll(".desk-card h2")).map(
+      (node) => node.textContent,
+    );
+    expect(headings).toEqual([
+      "Profile",
+      "PayID & transfer limits",
+      "Appearance",
+      "Shared demo",
+    ]);
+
+    expect(
+      screen.getByText(
+        "Your PayID coordinates and daily sol send thresholds.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("aaron@marsbank.mars")).toHaveLength(2);
+    expect(screen.getByText("250,000 tokens")).toBeInTheDocument();
+    expect(screen.getByText("Over 50,000 tokens")).toBeInTheDocument();
+  });
+
   it("uses desk cards instead of the public register chrome", () => {
     const { container } = render(
       <BankProvider>
@@ -94,9 +121,7 @@ describe("SettingsPage", () => {
     );
 
     expect(container.querySelector(".desk")).not.toBeNull();
-    expect(container.querySelectorAll(".desk-card").length).toBeGreaterThanOrEqual(
-      3,
-    );
+    expect(container.querySelectorAll(".desk-card")).toHaveLength(4);
     expect(container.querySelector(".desk-primary-action")).not.toBeNull();
     expect(container.querySelector(".page-intro")).toBeNull();
     expect(container.querySelector(".bank-section")).toBeNull();
