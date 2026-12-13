@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Transaction } from "./domain";
 import { seedSnapshot } from "./fixtures";
 import { accountId, txnId } from "./ids";
-import { applyTransfer } from "./ledger";
+import { applyPayIdTransfer, applyTransfer } from "./ledger";
 import { tokens } from "./money";
 import {
   accountCurrentSolSpend,
@@ -329,6 +329,38 @@ describe("accountCurrentSolSpend", () => {
     expect(solSpend.grouping.series[0]?.href).toBe(
       "/banking/reports?view=habit&habit=food",
     );
+  });
+
+  it("excludes PayID sends from current-sol card spend", () => {
+    const sent = applyPayIdTransfer(
+      structuredClone(seedSnapshot),
+      {
+        from: accountId("acc-credit"),
+        amount: tokens(3_500),
+        description: "Arc Canteen crew split",
+        payee: {
+          scheme: "payid",
+          id: "aaron@marsbank.mars",
+          displayName: "Aaron",
+          institution: "Mars Bank",
+        },
+      },
+      new Date("2026-08-25T12:00:00.000Z"),
+    );
+
+    expect(sent.kind).toBe("ok");
+    if (sent.kind !== "ok") return;
+
+    const solSpend = accountCurrentSolSpend(
+      sent.snapshot,
+      accountId("acc-credit"),
+    );
+
+    expect(solSpend).toEqual({
+      sol: 21,
+      grouping: { axis: "habit", total: 0, series: [] },
+      transactionCount: 0,
+    });
   });
 
   it("anchors the sol clock to the full register even when an account has no movements", () => {

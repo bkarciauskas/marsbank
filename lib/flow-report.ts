@@ -203,6 +203,7 @@ export function accountCurrentSolSpend(
   );
   const currentSolTransactions = accountTransactions.filter(
     (transaction) =>
+      !transaction.payee &&
       solsBeforeLatest(transaction.postedOn, latestPostedAt) === 0,
   );
   const movements = currentSolTransactions.map((transaction) =>
