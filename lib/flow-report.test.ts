@@ -5,6 +5,7 @@ import { accountId, txnId } from "./ids";
 import { applyTransfer } from "./ledger";
 import { tokens } from "./money";
 import {
+  accountCurrentSolSpend,
   drillFromQuery,
   flowPage,
   spendGrouping,
@@ -253,6 +254,93 @@ describe("spendGrouping", () => {
       axis: "habit",
       total: 0,
       series: [],
+    });
+  });
+});
+
+describe("accountCurrentSolSpend", () => {
+  it("reports zero for seeded Expedition Credit because its posted charges are on earlier sols", () => {
+    const solSpend = accountCurrentSolSpend(
+      seedSnapshot,
+      accountId("acc-credit"),
+    );
+
+    expect(solSpend.sol).toBe(21);
+    expect(solSpend.transactionCount).toBe(0);
+    expect(solSpend.grouping).toEqual({
+      axis: "habit",
+      total: 0,
+      series: [],
+    });
+  });
+
+  it("groups current-sol outgoing card charges by habit and ignores earlier sols and internal repayments", () => {
+    const latestPosted = seedSnapshot.transactions.reduce(
+      (max, transaction) =>
+        transaction.postedOn > max ? transaction.postedOn : max,
+      "",
+    );
+    const snapshotWithCardSpend = {
+      ...seedSnapshot,
+      transactions: [
+        {
+          id: txnId("txn-sol21-food"),
+          accountId: accountId("acc-credit"),
+          postedOn: latestPosted,
+          description: "Arc Canteen crew dinner",
+          amount: tokens(4_200),
+          direction: "debit" as const,
+        },
+        {
+          id: txnId("txn-sol21-transit"),
+          accountId: accountId("acc-credit"),
+          postedOn: latestPosted,
+          description: "Rover Shuttle Pass",
+          amount: tokens(1_800),
+          direction: "debit" as const,
+        },
+        {
+          id: txnId("txn-sol21-repay"),
+          accountId: accountId("acc-credit"),
+          postedOn: latestPosted,
+          description: "Clear Expedition Credit",
+          amount: tokens(6_000),
+          direction: "credit" as const,
+          counterpartyAccountId: accountId("acc-everyday"),
+        },
+        ...seedSnapshot.transactions,
+      ],
+    };
+
+    const solSpend = accountCurrentSolSpend(
+      snapshotWithCardSpend,
+      accountId("acc-credit"),
+    );
+
+    expect(solSpend.sol).toBe(21);
+    expect(solSpend.transactionCount).toBe(2);
+    expect(solSpend.grouping.total).toBe(6_000);
+    expect(solSpend.grouping.series.map((row) => [row.key, row.amount])).toEqual(
+      [
+        ["food", 4_200],
+        ["transit", 1_800],
+      ],
+    );
+    expect(solSpend.grouping.series[0]?.href).toBe(
+      "/banking/reports?view=habit&habit=food",
+    );
+  });
+
+  it("anchors the sol clock to the full register even when an account has no movements", () => {
+    const solSpend = accountCurrentSolSpend(
+      { ...seedSnapshot, transactions: [] },
+      accountId("acc-credit"),
+    );
+
+    expect(solSpend).toEqual({
+      sol: 21,
+      grouping: { axis: "habit", total: 0, series: [] },
+      transactionCount: 0,
     });
   });
 });

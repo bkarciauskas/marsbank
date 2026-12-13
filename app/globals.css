@@ -3570,6 +3570,41 @@ a.desk-demo-flag:focus-visible {
   width: 14px;
 }
 
+.desk-copy-coordinates {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  padding: 2px 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  line-height: 1.3;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.desk-copy-coordinates:hover {
+  border-color: var(--desk-rule-strong);
+  background: var(--desk-sheet);
+  color: var(--desk-ink);
+}
+
+.desk-copy-coordinates[data-copied="true"] {
+  border-color: var(--desk-rule-strong);
+  background: var(--desk-sheet);
+  color: var(--desk-ink);
+}
+
+.desk-copy-coordinates-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--desk-text-sm);
+  font-weight: 600;
+}
+
 .desk-intro h1,
 .banking-shell .page-intro h1 {
   margin: 0;
@@ -3725,6 +3760,29 @@ a.desk-demo-flag:focus-visible {
   color: var(--blue);
 }
 
+.desk-utilisation-settlement {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  border-top: 1px solid var(--desk-rule);
+  padding: 14px 22px 18px;
+  background: var(--desk-shade);
+}
+
+.desk-utilisation-settlement p {
+  margin: 0;
+  color: var(--desk-ink-soft);
+  font-size: var(--desk-text-sm);
+}
+
+.desk-utilisation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .desk-planner-view h3 {
   margin: 0;
   padding: 16px 22px 0;
@@ -3845,6 +3903,15 @@ button.desk-primary-action {
   color: var(--desk-sheet);
 }
 
+button.desk-primary-action:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button.desk-primary-action:disabled:hover {
+  background: var(--oxide);
+}
+
 .banking-shell .desk .theme-toggle {
   min-width: 168px;
   max-width: 220px;
@@ -3887,6 +3954,15 @@ button.desk-primary-action {
 
 .banking-shell .desk-quiet-action:hover {
   background: var(--desk-shade);
+}
+
+.banking-shell .desk-quiet-action:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.banking-shell .desk-quiet-action:disabled:hover {
+  background: var(--desk-sheet);
 }
 
 .desk-card {

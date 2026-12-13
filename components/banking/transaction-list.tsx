@@ -6,9 +6,11 @@ import { latestPostedTime, solNumberFromLatest } from "@/lib/sol";
 export function TransactionList({
   transactions,
   compact = false,
+  latestPostedAt: anchorPostedAt,
 }: {
   transactions: Transaction[];
   compact?: boolean;
+  latestPostedAt?: number;
 }) {
   if (transactions.length === 0) {
     return (
@@ -19,9 +21,9 @@ export function TransactionList({
     );
   }
 
-  const latestPostedAt = latestPostedTime(
-    transactions.map((transaction) => transaction.postedOn),
-  );
+  const latestPostedAt =
+    anchorPostedAt ??
+    latestPostedTime(transactions.map((transaction) => transaction.postedOn));
   const solNumber = (transaction: Transaction) =>
     solNumberFromLatest(transaction.postedOn, latestPostedAt);
 

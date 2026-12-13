@@ -6,6 +6,7 @@ import {
   applyPayIdTransfer,
   applyTransfer,
   availableBalance,
+  canClearBalance,
   creditUtilisation,
   displayBalance,
   loanPosition,
@@ -13,10 +14,13 @@ import {
   registerPosition,
   offsetAccounts,
   offsetTotal,
+  resolveTransferPrefill,
   sentThisSol,
   setCardStatus,
+  settlementSource,
   SOL_SEND_LIMIT,
   solSendRemaining,
+  TRANSFER_NOTE_MAX_LENGTH,
   PAYID_STEP_UP_THRESHOLD,
 } from "./ledger";
 import { tokens } from "./money";
@@ -352,5 +356,88 @@ describe("PayID send limits", () => {
       creditUtilisation({ ...credit, limit: tokens(0), owed: tokens(0) })
         .basisPoints,
     ).toBe(0);
+  });
+});
+
+describe("credit settlement and transfer prefill", () => {
+  it("picks the first deposit or offset account that can cover the balance", () => {
+    const source = settlementSource(seedSnapshot.accounts, tokens(82_640));
+
+    expect(source?.id).toBe("acc-everyday");
+    expect(canClearBalance(source, tokens(82_640))).toBe(true);
+  });
+
+  it("falls back to the highest positive funding balance when none covers the debt", () => {
+    const accounts = seedSnapshot.accounts.map((account) => {
+      if (account.id === "acc-everyday" && account.kind === "offset") {
+        return { ...account, available: tokens(15_000), current: tokens(15_000) };
+      }
+      if (account.id === "acc-reserve" && account.kind === "offset") {
+        return { ...account, available: tokens(60_000), current: tokens(60_000) };
+      }
+      if (account.id === "acc-offset" && account.kind === "offset") {
+        return { ...account, available: tokens(20_000), current: tokens(20_000) };
+      }
+      return account;
+    });
+
+    const source = settlementSource(accounts, tokens(82_640));
+    expect(source?.id).toBe("acc-reserve");
+    expect(canClearBalance(source, tokens(82_640))).toBe(false);
+  });
+
+  it("returns null when no deposit or offset account holds positive funds", () => {
+    const drained = seedSnapshot.accounts.map((account) =>
+      account.kind === "transaction" ||
+      account.kind === "savings" ||
+      account.kind === "offset"
+        ? { ...account, available: tokens(0), current: tokens(0) }
+        : account,
+    );
+
+    const source = settlementSource(drained, tokens(82_640));
+    expect(source).toBeNull();
+    expect(canClearBalance(source, tokens(82_640))).toBe(false);
+  });
+
+  it("never marks a zero balance as clearable", () => {
+    const source = settlementSource(seedSnapshot.accounts, tokens(0));
+    expect(source).not.toBeNull();
+    expect(canClearBalance(source, tokens(0))).toBe(false);
+  });
+
+  it("resolves own-account transfer prefill, avoids collisions, and clamps notes", () => {
+    const exact = resolveTransferPrefill(seedSnapshot.accounts, {
+      from: "acc-everyday",
+      to: "acc-credit",
+      amount: "82640",
+      note: "  Clear Expedition Credit  ",
+    });
+    expect(exact).toEqual({
+      destination: "own",
+      from: "acc-everyday",
+      to: "acc-credit",
+      amountInput: "82640",
+      description: "Clear Expedition Credit",
+    });
+
+    const colliding = resolveTransferPrefill(seedSnapshot.accounts, {
+      from: "acc-credit",
+      to: "acc-credit",
+      amount: "not-a-number",
+      note: "x".repeat(TRANSFER_NOTE_MAX_LENGTH + 20),
+    });
+    expect(colliding.destination).toBe("own");
+    expect(colliding.from).toBe("acc-everyday");
+    expect(colliding.to).toBe("acc-credit");
+    expect(colliding.amountInput).toBe("");
+    expect(colliding.description).toHaveLength(TRANSFER_NOTE_MAX_LENGTH);
+
+    const loanAsSource = resolveTransferPrefill(seedSnapshot.accounts, {
+      from: "acc-habitat-loan",
+      to: "acc-credit",
+    });
+    expect(loanAsSource.from).toBe("acc-everyday");
+    expect(loanAsSource.to).toBe("acc-credit");
   });
 });

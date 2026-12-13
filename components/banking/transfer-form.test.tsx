@@ -57,6 +57,30 @@ describe("TransferForm", () => {
     expect(screen.getByText("Long Horizon Reserve")).toBeInTheDocument();
   });
 
+  it("prefills and posts an Expedition Credit balance settlement including the note", async () => {
+    query =
+      "from=acc-everyday&to=acc-credit&amount=82640&note=Clear+Expedition+Credit";
+    render(
+      <BankProvider>
+        <TransferForm />
+      </BankProvider>,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Between my accounts" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByPlaceholderText("0")).toHaveValue("82640");
+    expect(screen.getByPlaceholderText("Optional note")).toHaveValue(
+      "Clear Expedition Credit",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Review route" }));
+    expect(screen.getByText("82,640 tokens")).toBeInTheDocument();
+    expect(screen.getByText("Clear Expedition Credit")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Send tokens" }));
+    expect(await screen.findByText("Tokens dispatched")).toBeInTheDocument();
+  });
+
   it("reviews and posts an own-account transfer", async () => {
     render(
       <BankProvider>

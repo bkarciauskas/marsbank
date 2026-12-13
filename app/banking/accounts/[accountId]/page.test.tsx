@@ -74,6 +74,42 @@ describe("AccountDetailPage", () => {
     );
   });
 
+  it("renders copyable coordinates, settlement actions, and Sol 21 card spend on Expedition Credit", () => {
+    renderDetail("acc-credit");
+
+    expect(
+      screen.getByRole("button", {
+        name: "Copy account coordinates MARS-001 · •••• 9072",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /send tokens/i }),
+    ).toHaveClass("desk-quiet-action");
+    expect(
+      screen.getByRole("link", { name: /clear balance/i }),
+    ).toHaveClass("desk-primary-action");
+    expect(
+      screen.getByRole("link", { name: /clear balance/i }),
+    ).toHaveAttribute(
+      "href",
+      "/banking/transfer?from=acc-everyday&to=acc-credit&amount=82640&note=Clear+Expedition+Credit",
+    );
+    expect(
+      screen.getByRole("link", { name: /pay custom amount/i }),
+    ).toHaveAttribute(
+      "href",
+      "/banking/transfer?from=acc-everyday&to=acc-credit&note=Payment+to+Expedition+Credit",
+    );
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Sol 21 card spend" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("No card spend posted in Sol 21."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Sol 21")).not.toBeInTheDocument();
+    expect(screen.getByText("Sol 20")).toBeInTheDocument();
+  });
+
   it("plans a lump sum on the habitat loan and links a prefilled repayment", () => {
     renderDetail("acc-habitat-loan");
     const planner = screen.getByRole("region", { name: "Offset planner" });
