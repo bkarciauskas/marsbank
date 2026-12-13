@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { defaultDemoResident } from "@/lib/fixtures";
 import { accountId } from "@/lib/ids";
@@ -94,12 +94,60 @@ describe("SettingsPage", () => {
     );
 
     expect(container.querySelector(".desk")).not.toBeNull();
-    expect(container.querySelectorAll(".desk-card").length).toBeGreaterThanOrEqual(
-      3,
-    );
+    expect(container.querySelectorAll(".desk-card")).toHaveLength(4);
     expect(container.querySelector(".desk-primary-action")).not.toBeNull();
     expect(container.querySelector(".page-intro")).toBeNull();
     expect(container.querySelector(".bank-section")).toBeNull();
     expect(container.querySelector(".restore-register")).toBeNull();
+  });
+
+  it("places PayID & transfer limits as the second card between Profile and Appearance", () => {
+    const { container } = render(
+      <BankProvider>
+        <SettingsPage />
+      </BankProvider>,
+    );
+
+    const cardHeadings = Array.from(
+      container.querySelectorAll(".desk-card .desk-card-heading h2"),
+    ).map((heading) => heading.textContent);
+
+    expect(cardHeadings).toEqual([
+      "Profile",
+      "PayID & transfer limits",
+      "Appearance",
+      "Shared demo",
+    ]);
+  });
+
+  it("sources the PayID row from the signed-in resident via useBank()", () => {
+    const { unmount } = render(
+      <BankProvider customerSlug="aaron">
+        <SettingsPage />
+      </BankProvider>,
+    );
+
+    const aaronCard = screen.getByRole("region", {
+      name: "PayID & transfer limits",
+    });
+    expect(within(aaronCard).getByText("aaron@marsbank.mars")).toBeInTheDocument();
+    expect(within(aaronCard).getByText("250,000 tokens")).toBeInTheDocument();
+    expect(within(aaronCard).getByText("Over 50,000 tokens")).toBeInTheDocument();
+
+    unmount();
+
+    render(
+      <BankProvider customerSlug="ben">
+        <SettingsPage />
+      </BankProvider>,
+    );
+
+    const benCard = screen.getByRole("region", {
+      name: "PayID & transfer limits",
+    });
+    expect(within(benCard).getByText("ben@marsbank.mars")).toBeInTheDocument();
+    expect(
+      within(benCard).queryByText("cameron@marsbank.mars"),
+    ).not.toBeInTheDocument();
   });
 });
