@@ -36,6 +36,7 @@
   color: var(--desk-ink);
   font-size: var(--desk-text-lg);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
 }
 

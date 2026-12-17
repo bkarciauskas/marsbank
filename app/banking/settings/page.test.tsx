@@ -1,10 +1,11 @@
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
-import { defaultDemoResident } from "@/lib/fixtures";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { defaultDemoResident, seedSnapshotForSlug } from "@/lib/fixtures";
 import { accountId } from "@/lib/ids";
 import { tokens } from "@/lib/money";
 import { BankProvider, useBank } from "@/lib/store";
+import { createLedgerFetch } from "@/test-utils/ledger-fetch";
 import SettingsPage from "./page";
 
 function EverydayAvailable() {
@@ -86,6 +87,53 @@ describe("SettingsPage", () => {
     expect(screen.getByRole("button", { name: "Light" })).toBeInTheDocument();
   });
 
+  it("renders PayID & transfer limits between Profile and Appearance", () => {
+    render(
+      <BankProvider>
+        <SettingsPage />
+      </BankProvider>,
+    );
+
+    const cardHeadings = screen
+      .getAllByRole("heading", { level: 2 })
+      .map((heading) => heading.textContent);
+    expect(cardHeadings).toEqual([
+      "Profile",
+      "PayID & transfer limits",
+      "Appearance",
+      "Shared demo",
+    ]);
+
+    const card = screen.getByRole("region", {
+      name: "PayID & transfer limits",
+    });
+    expect(
+      within(card).getByText(
+        "Your PayID coordinates and daily sol send thresholds.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(card).getByText(defaultDemoResident.email)).toBeInTheDocument();
+    expect(within(card).getByText("250,000 tokens")).toBeInTheDocument();
+    expect(within(card).getByText("Over 50,000 tokens")).toBeInTheDocument();
+  });
+
+  it("hydrates the signed-in resident PayID from /api/register", async () => {
+    vi.stubGlobal("fetch", createLedgerFetch(seedSnapshotForSlug("aaron")));
+
+    render(
+      <BankProvider customerSlug="aaron">
+        <SettingsPage />
+      </BankProvider>,
+    );
+
+    const card = screen.getByRole("region", {
+      name: "PayID & transfer limits",
+    });
+    expect(
+      await within(card).findByText("aaron@marsbank.mars"),
+    ).toBeInTheDocument();
+  });
+
   it("uses desk cards instead of the public register chrome", () => {
     const { container } = render(
       <BankProvider>
@@ -95,7 +143,7 @@ describe("SettingsPage", () => {
 
     expect(container.querySelector(".desk")).not.toBeNull();
     expect(container.querySelectorAll(".desk-card").length).toBeGreaterThanOrEqual(
-      3,
+      4,
     );
     expect(container.querySelector(".desk-primary-action")).not.toBeNull();
     expect(container.querySelector(".page-intro")).toBeNull();
