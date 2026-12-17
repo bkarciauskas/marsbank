@@ -275,7 +275,9 @@ export function BankProvider({
         if (!response.ok) return false;
         const next = registerFromPayload(await response.json());
         if (!next) return false;
-        setSnapshot(next);
+        setSnapshot((current) =>
+          next.revision < current.revision ? current : next,
+        );
         return true;
       } catch {
         return false;

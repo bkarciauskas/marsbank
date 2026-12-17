@@ -35,9 +35,12 @@ function CardPanel({
   const [capError, setCapError] = useState<string | null>(null);
   const [capNotice, setCapNotice] = useState<string | null>(null);
   const [savingCap, setSavingCap] = useState(false);
-  const [savingChannel, setSavingChannel] = useState<keyof CardChannels | null>(
-    null,
-  );
+  const [savingChannels, setSavingChannels] = useState<
+    Record<keyof CardChannels, boolean>
+  >({
+    airlockTap: false,
+    offHabitatRemote: false,
+  });
   const [channelError, setChannelError] = useState<string | null>(null);
 
   if (syncedCap !== card.controls.solSpendCap) {
@@ -50,6 +53,7 @@ function CardPanel({
 
   async function handleSaveCap(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (savingCap) return;
     setCapError(null);
     setCapNotice(null);
 
@@ -82,6 +86,7 @@ function CardPanel({
   }
 
   async function handleClearCap() {
+    if (savingCap) return;
     setCapError(null);
     setCapNotice(null);
     setSavingCap(true);
@@ -96,13 +101,14 @@ function CardPanel({
   }
 
   async function handleToggleChannel(channel: keyof CardChannels) {
+    if (savingChannels[channel]) return;
     setChannelError(null);
-    setSavingChannel(channel);
+    setSavingChannels((current) => ({ ...current, [channel]: true }));
     const nextValue = !card.controls.channels[channel];
     const saved = await onUpdateControls({
       channels: { [channel]: nextValue },
     });
-    setSavingChannel(null);
+    setSavingChannels((current) => ({ ...current, [channel]: false }));
     if (!saved) {
       setChannelError("Could not update spending channel. Try again.");
     }
@@ -177,6 +183,7 @@ function CardPanel({
               }
               aria-invalid={capError !== null}
               autoComplete="off"
+              disabled={savingCap}
               id={capInputId}
               inputMode="numeric"
               onChange={(event) => {
@@ -237,7 +244,7 @@ function CardPanel({
                 className={`card-channel-switch ${
                   card.controls.channels.airlockTap ? "is-on" : ""
                 }`}
-                disabled={savingChannel === "airlockTap"}
+                disabled={savingChannels.airlockTap}
                 onClick={() => void handleToggleChannel("airlockTap")}
                 role="switch"
                 type="button"
@@ -264,7 +271,7 @@ function CardPanel({
                 className={`card-channel-switch ${
                   card.controls.channels.offHabitatRemote ? "is-on" : ""
                 }`}
-                disabled={savingChannel === "offHabitatRemote"}
+                disabled={savingChannels.offHabitatRemote}
                 onClick={() => void handleToggleChannel("offHabitatRemote")}
                 role="switch"
                 type="button"

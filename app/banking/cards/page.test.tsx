@@ -1,6 +1,9 @@
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { seedSnapshot } from "@/lib/fixtures";
+import { updateCard } from "@/lib/ledger";
+import { tokens } from "@/lib/money";
 import { BankProvider, useBank } from "@/lib/store";
 import CardsPage from "./page";
 
@@ -116,5 +119,109 @@ describe("CardsPage", () => {
       await within(physical!).findByText("50,000 tokens per sol cap"),
     ).toBeInTheDocument();
     expect(airlockSwitch).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("disables the cap input while a cap save is pending and keeps each channel switch disabled independently", async () => {
+    const initial = structuredClone(seedSnapshot);
+    const cardId = initial.cards[0]!.id;
+    const afterCap = updateCard(initial, cardId, {
+      solSpendCap: tokens(75_000),
+    });
+    const afterAirlock = updateCard(afterCap, cardId, {
+      channels: { airlockTap: false },
+    });
+    const afterRemote = updateCard(afterAirlock, cardId, {
+      channels: { offHabitatRemote: false },
+    });
+
+    const pendingPatches: Array<(response: Response) => void> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === "string" ? input : String(input);
+        if (url === "/api/register") {
+          return Promise.resolve(
+            new Response(JSON.stringify({ snapshot: initial }), {
+              headers: { "Content-Type": "application/json" },
+              status: 200,
+            }),
+          );
+        }
+        if (url === "/api/cards" && init?.method === "PATCH") {
+          return new Promise<Response>((resolve) => {
+            pendingPatches.push(resolve);
+          });
+        }
+        return Promise.resolve(new Response(null, { status: 404 }));
+      }),
+    );
+
+    render(
+      <BankProvider>
+        <CardsPage />
+      </BankProvider>,
+    );
+
+    const physical = screen.getAllByRole("article")[0]!;
+    const input = within(physical).getByLabelText("Per-sol spend cap");
+    const saveButton = within(physical).getByRole("button", {
+      name: "Save cap",
+    });
+
+    fireEvent.change(input, { target: { value: "75,000" } });
+    fireEvent.click(saveButton);
+
+    expect(input).toBeDisabled();
+    expect(saveButton).toBeDisabled();
+
+    await act(async () => {
+      pendingPatches[0]!(
+        new Response(JSON.stringify({ snapshot: afterCap }), {
+          headers: { "Content-Type": "application/json" },
+          status: 200,
+        }),
+      );
+    });
+
+    expect(input).not.toBeDisabled();
+    expect(input).toHaveValue("75,000");
+
+    const airlockSwitch = within(physical).getByRole("switch", {
+      name: "Habitat airlock transit tap",
+    });
+    const remoteSwitch = within(physical).getByRole("switch", {
+      name: "Off-habitat remote merchants",
+    });
+
+    fireEvent.click(airlockSwitch);
+    fireEvent.click(remoteSwitch);
+
+    expect(airlockSwitch).toBeDisabled();
+    expect(remoteSwitch).toBeDisabled();
+
+    await act(async () => {
+      pendingPatches[2]!(
+        new Response(JSON.stringify({ snapshot: afterRemote }), {
+          headers: { "Content-Type": "application/json" },
+          status: 200,
+        }),
+      );
+    });
+
+    expect(airlockSwitch).toBeDisabled();
+    expect(remoteSwitch).not.toBeDisabled();
+
+    await act(async () => {
+      pendingPatches[1]!(
+        new Response(JSON.stringify({ snapshot: afterAirlock }), {
+          headers: { "Content-Type": "application/json" },
+          status: 200,
+        }),
+      );
+    });
+
+    expect(airlockSwitch).not.toBeDisabled();
+    expect(airlockSwitch).toHaveAttribute("aria-checked", "false");
+    expect(remoteSwitch).toHaveAttribute("aria-checked", "false");
   });
 });
