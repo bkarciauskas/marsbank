@@ -3,9 +3,49 @@
   color: var(--desk-ink);
 }
 
+.banking-shell .cards-grid {
+  display: grid;
+  gap: 20px;
+  border: 0;
+  grid-template-columns: 1fr;
+}
+
+.banking-shell .card-panel {
+  display: grid;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--desk-rule);
+  border-radius: var(--desk-radius);
+  padding: 0;
+  background: var(--desk-sheet);
+  grid-template-columns: 1fr;
+}
+
+.banking-shell .card-panel-overview {
+  display: grid;
+  align-items: center;
+  gap: 28px;
+  padding: 24px;
+  grid-template-columns: minmax(260px, 360px) minmax(0, 1fr) auto;
+}
+
+.banking-shell .card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+}
+
+.banking-shell .card-meta > div {
+  display: grid;
+  gap: 2px;
+}
+
 .banking-shell .card-meta span {
   color: var(--desk-ink-soft);
   font-family: inherit;
+  font-size: var(--desk-text-sm);
 }
 
 .banking-shell .card-meta strong {
@@ -13,6 +53,14 @@
   font-family: inherit;
   font-size: var(--desk-text-lg);
   font-weight: 600;
+}
+
+.banking-shell .card-cap-summary {
+  margin-top: 4px;
+  color: var(--desk-ink);
+  font-size: var(--desk-text-sm);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 .banking-shell .status-badge {
@@ -39,6 +87,7 @@
   color: var(--desk-ink);
   font-family: inherit;
   font-size: var(--desk-text-sm);
+  font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
 }
@@ -47,10 +96,227 @@
   background: var(--desk-shade);
 }
 
+.banking-shell .card-controls {
+  display: grid;
+  gap: 24px 36px;
+  border-top: 1px solid var(--desk-rule);
+  padding: 20px 24px 24px;
+  background: var(--desk-shade);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.banking-shell .card-cap-form {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.banking-shell .card-control-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.banking-shell .card-control-heading label,
+.banking-shell .card-channels h3 {
+  margin: 0;
+  color: var(--desk-ink);
+  font-family: inherit;
+  font-size: var(--desk-text-md);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.banking-shell .card-control-value {
+  color: var(--desk-ink-soft);
+  font-size: var(--desk-text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.banking-shell .card-cap-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.banking-shell .card-cap-input input {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--desk-rule-strong);
+  border-radius: 3px;
+  padding: 0 96px 0 12px;
+  background: var(--desk-sheet);
+  color: var(--desk-ink);
+  color-scheme: light;
+  font-size: var(--desk-text-lg);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.banking-shell .card-cap-input input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.banking-shell .card-cap-input > span {
+  position: absolute;
+  right: 12px;
+  color: var(--desk-ink-soft);
+  font-size: var(--desk-text-xs);
+  font-weight: 500;
+  pointer-events: none;
+}
+
+.banking-shell .card-control-hint {
+  margin: 0;
+  color: var(--desk-ink-soft);
+  font-size: var(--desk-text-sm);
+}
+
+.banking-shell .card-control-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--desk-text-sm);
+  font-weight: 600;
+}
+
+.banking-shell .card-control-notice {
+  margin: 0;
+  color: var(--desk-ink);
+  font-size: var(--desk-text-sm);
+  font-weight: 500;
+}
+
+.banking-shell .card-cap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.banking-shell .card-cap-save,
+.banking-shell .card-cap-clear {
+  min-height: 38px;
+  padding: 0 16px;
+  font-size: var(--desk-text-sm);
+}
+
+.banking-shell .card-cap-save:disabled,
+.banking-shell .card-cap-clear:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.banking-shell .card-channels {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+.banking-shell .card-channel-list {
+  display: grid;
+  border: 1px solid var(--desk-rule);
+  border-radius: 3px;
+  background: var(--desk-sheet);
+}
+
+.banking-shell .card-channel-row {
+  display: grid;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid var(--desk-rule);
+  padding: 12px 14px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.banking-shell .card-channel-row:last-child {
+  border-bottom: 0;
+}
+
+.banking-shell .card-channel-row strong {
+  display: block;
+  color: var(--desk-ink);
+  font-size: var(--desk-text-md);
+  font-weight: 600;
+}
+
+.banking-shell .card-channel-row p {
+  margin: 2px 0 0;
+  color: var(--desk-ink-soft);
+  font-size: var(--desk-text-xs);
+  line-height: 1.4;
+}
+
+.banking-shell .card-channel-switch {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--desk-rule-strong);
+  border-radius: 9999px;
+  padding: 4px 10px 4px 5px;
+  background: var(--desk-shade);
+  color: var(--desk-ink-soft);
+  cursor: pointer;
+  font-size: var(--desk-text-xs);
+  font-weight: 600;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.banking-shell .card-channel-switch.is-on {
+  border-color: var(--desk-ink);
+  background: var(--desk-sheet);
+  color: var(--desk-ink);
+}
+
+.banking-shell .card-channel-switch:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.banking-shell .card-channel-track {
+  position: relative;
+  display: inline-flex;
+  width: 30px;
+  height: 18px;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 2px;
+  background: var(--desk-rule-strong);
+  transition: background 140ms ease;
+}
+
+.banking-shell .card-channel-switch.is-on .card-channel-track {
+  background: var(--desk-ink);
+}
+
+.banking-shell .card-channel-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--desk-sheet);
+  transition: transform 140ms ease;
+}
+
+.banking-shell .card-channel-switch.is-on .card-channel-thumb {
+  transform: translateX(12px);
+}
+
+.banking-shell .card-channel-state {
+  min-width: 20px;
+  text-align: left;
+}
+
 .banking-shell .card-security-note {
+  margin-top: 0;
   border: 1px solid var(--desk-rule);
   border-radius: var(--desk-radius);
-  background: var(--desk-shade);
+  padding: 22px 24px;
+  background: var(--desk-sheet);
   color: var(--desk-ink);
 }
 
@@ -64,4 +330,31 @@
 .banking-shell .card-security-note p {
   color: var(--desk-ink-soft);
   font-size: var(--desk-text-md);
+}
+
+@media (max-width: 960px) {
+  .banking-shell .card-panel-overview {
+    align-items: start;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .banking-shell .card-panel-overview .bank-card {
+    grid-column: 1 / -1;
+  }
+
+  .banking-shell .card-controls {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .banking-shell .card-panel-overview {
+    gap: 18px;
+    padding: 18px;
+    grid-template-columns: 1fr;
+  }
+
+  .banking-shell .card-controls {
+    padding: 18px;
+  }
 }

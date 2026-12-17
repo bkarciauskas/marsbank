@@ -49,6 +49,22 @@ export type Account =
 
 export type CardStatus = "active" | "frozen";
 
+export type CardChannels = {
+  airlockTap: boolean;
+  offHabitatRemote: boolean;
+};
+
+export type CardControls = {
+  solSpendCap: TokenAmount | null;
+  channels: CardChannels;
+};
+
+export type CardControlPatch = {
+  status?: CardStatus;
+  solSpendCap?: TokenAmount | null;
+  channels?: Partial<CardChannels>;
+};
+
 export type Card = {
   id: CardId;
   accountId: AccountId;
@@ -57,6 +73,7 @@ export type Card = {
   expiry: string;
   status: CardStatus;
   form: "physical" | "virtual";
+  controls: CardControls;
 };
 
 export type TxnDirection = "debit" | "credit";

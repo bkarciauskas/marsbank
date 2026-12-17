@@ -565,6 +565,13 @@ export function snapshotForResident(resident: DemoResident): BankSnapshot {
         expiry: "09/30",
         status: "active",
         form: "physical",
+        controls: {
+          solSpendCap: tokens(50_000),
+          channels: {
+            airlockTap: true,
+            offHabitatRemote: true,
+          },
+        },
       },
       {
         id: cardId("card-credit"),
@@ -574,6 +581,13 @@ export function snapshotForResident(resident: DemoResident): BankSnapshot {
         expiry: "03/31",
         status: "active",
         form: "virtual",
+        controls: {
+          solSpendCap: tokens(100_000),
+          channels: {
+            airlockTap: true,
+            offHabitatRemote: true,
+          },
+        },
       },
     ],
     transactions: postedTransactions(resident, {

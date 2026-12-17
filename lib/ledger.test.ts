@@ -10,6 +10,7 @@ import {
   displayBalance,
   loanPosition,
   needsStepUp,
+  normalizeCardControls,
   registerPosition,
   offsetAccounts,
   offsetTotal,
@@ -18,6 +19,7 @@ import {
   SOL_SEND_LIMIT,
   solSendRemaining,
   PAYID_STEP_UP_THRESHOLD,
+  updateCard,
 } from "./ledger";
 import { tokens } from "./money";
 
@@ -175,6 +177,67 @@ describe("Mars Bank ledger", () => {
       "active",
     );
     expect(next.revision).toBe(seedSnapshot.revision + 1);
+  });
+
+  it("updates per-sol spend caps and channel toggles independently per card", () => {
+    const capped = updateCard(
+      structuredClone(seedSnapshot),
+      cardId("card-everyday"),
+      {
+        solSpendCap: tokens(75_000),
+        channels: { offHabitatRemote: false },
+      },
+    );
+    const everyday = capped.cards.find((card) => card.id === "card-everyday");
+    const credit = capped.cards.find((card) => card.id === "card-credit");
+
+    expect(everyday?.controls).toEqual({
+      solSpendCap: 75_000,
+      channels: { airlockTap: true, offHabitatRemote: false },
+    });
+    expect(credit?.controls).toEqual({
+      solSpendCap: 100_000,
+      channels: { airlockTap: true, offHabitatRemote: true },
+    });
+    expect(capped.revision).toBe(seedSnapshot.revision + 1);
+
+    const uncapped = updateCard(capped, cardId("card-everyday"), {
+      solSpendCap: null,
+      channels: { airlockTap: false },
+    });
+    expect(
+      uncapped.cards.find((card) => card.id === "card-everyday")?.controls,
+    ).toEqual({
+      solSpendCap: null,
+      channels: { airlockTap: false, offHabitatRemote: false },
+    });
+  });
+
+  it("ignores non-positive spend caps and unknown cards in updateCard", () => {
+    const zeroCap = updateCard(
+      structuredClone(seedSnapshot),
+      cardId("card-everyday"),
+      { solSpendCap: tokens(0) },
+    );
+    expect(zeroCap.revision).toBe(seedSnapshot.revision);
+
+    const unknown = updateCard(
+      structuredClone(seedSnapshot),
+      cardId("card-missing"),
+      { status: "frozen" },
+    );
+    expect(unknown.revision).toBe(seedSnapshot.revision);
+  });
+
+  it("normalizes legacy card snapshots missing controls", () => {
+    const legacyCard = structuredClone(seedSnapshot.cards[0]!);
+    delete (legacyCard as { controls?: unknown }).controls;
+
+    const normalized = normalizeCardControls(legacyCard);
+    expect(normalized.controls).toEqual({
+      solSpendCap: 50_000,
+      channels: { airlockTap: true, offHabitatRemote: true },
+    });
   });
 
   it("debits a PayID transfer without crediting an own account", () => {

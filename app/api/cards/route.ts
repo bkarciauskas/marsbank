@@ -25,10 +25,13 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "Choose a valid card state." }, { status: 400 });
   }
 
-  const snapshot = await getLedgerRepository().updateCardStatus(
+  const snapshot = await getLedgerRepository().updateCardControls(
     slug,
     update.cardId,
-    update.status,
+    update.patch,
   );
+  if (!snapshot.cards.some((card) => card.id === update.cardId)) {
+    return NextResponse.json({ error: "Card not found." }, { status: 404 });
+  }
   return NextResponse.json({ snapshot });
 }

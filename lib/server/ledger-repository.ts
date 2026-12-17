@@ -5,6 +5,7 @@ import {
 } from "../demo/ledger-faults";
 import type {
   BankSnapshot,
+  CardControlPatch,
   CardStatus,
   HostedPaymentRequestCommand,
   HostedTransferCommand,
@@ -18,7 +19,7 @@ import {
   seedSnapshotForSlug,
 } from "../fixtures";
 import { paymentRequestId, type CardId } from "../ids";
-import { setCardStatus } from "../ledger";
+import { normalizeCardControls, updateCard } from "../ledger";
 import { lookupResidentPayId } from "../payid";
 import {
   applyApprovePaymentRequest,
@@ -48,6 +49,11 @@ export type LedgerRepository = {
     cardId: CardId,
     status: CardStatus,
   ) => Promise<BankSnapshot>;
+  updateCardControls: (
+    slug: string,
+    cardId: CardId,
+    patch: CardControlPatch,
+  ) => Promise<BankSnapshot>;
   resetAll: (slug: string) => Promise<BankSnapshot>;
 };
 
@@ -74,9 +80,11 @@ function recipientSlug(
 }
 
 function normalizeSnapshot(snapshot: BankSnapshot): BankSnapshot {
-  return Array.isArray(snapshot.paymentRequests)
-    ? snapshot
-    : { ...snapshot, paymentRequests: [] };
+  const paymentRequests = Array.isArray(snapshot.paymentRequests)
+    ? snapshot.paymentRequests
+    : [];
+  const cards = snapshot.cards.map((card) => normalizeCardControls(card));
+  return { ...snapshot, cards, paymentRequests };
 }
 
 function counterpartySlugForAction(
@@ -256,9 +264,19 @@ class MemoryLedgerRepository implements LedgerRepository {
     cardId: CardId,
     status: CardStatus,
   ): Promise<BankSnapshot> {
+    return this.updateCardControls(slug, cardId, { status });
+  }
+
+  updateCardControls(
+    slug: string,
+    cardId: CardId,
+    patch: CardControlPatch,
+  ): Promise<BankSnapshot> {
     return this.exclusive(() => {
-      const current = this.registers.get(slug) ?? seedSnapshotForSlug(slug);
-      const next = setCardStatus(current, cardId, status);
+      const current = normalizeSnapshot(
+        this.registers.get(slug) ?? seedSnapshotForSlug(slug),
+      );
+      const next = updateCard(current, cardId, patch);
       this.registers.set(slug, next);
       return structuredClone(next);
     });
@@ -468,6 +486,14 @@ class PostgresLedgerRepository implements LedgerRepository {
     cardId: CardId,
     status: CardStatus,
   ): Promise<BankSnapshot> {
+    return this.updateCardControls(slug, cardId, { status });
+  }
+
+  async updateCardControls(
+    slug: string,
+    cardId: CardId,
+    patch: CardControlPatch,
+  ): Promise<BankSnapshot> {
     await this.ensureSeeded();
     return this.sql.begin(async (transaction) => {
       const [row] = await transaction<RegisterRow[]>`
@@ -476,10 +502,10 @@ class PostgresLedgerRepository implements LedgerRepository {
         WHERE resident_slug = ${slug}
         FOR UPDATE
       `;
-      const next = setCardStatus(
+      const next = updateCard(
         normalizeSnapshot(row?.snapshot ?? seedSnapshotForSlug(slug)),
         cardId,
-        status,
+        patch,
       );
       await transaction`
         UPDATE marsbank_registers

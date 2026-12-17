@@ -6,7 +6,7 @@ import {
   seedSnapshotForSlug,
 } from "@/lib/fixtures";
 import { paymentRequestId } from "@/lib/ids";
-import { applyPayIdTransfer, applyTransfer, setCardStatus } from "@/lib/ledger";
+import { applyPayIdTransfer, applyTransfer, updateCard } from "@/lib/ledger";
 import { lookupResidentPayId } from "@/lib/payid";
 import {
   parseCardUpdate,
@@ -159,7 +159,10 @@ export function createLedgerFetch(
     if (url === "/api/cards") {
       const update = parseCardUpdate(bodyFrom(init));
       if (!update) return json({ error: "Invalid card state" }, 400);
-      snapshot = setCardStatus(snapshot, update.cardId, update.status);
+      if (!snapshot.cards.some((card) => card.id === update.cardId)) {
+        return json({ error: "Card not found" }, 404);
+      }
+      snapshot = updateCard(snapshot, update.cardId, update.patch);
       return json({ snapshot });
     }
     if (url === "/api/reset") {

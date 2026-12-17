@@ -10,6 +10,7 @@ import {
 import type {
   ApprovePaymentRequestCommand,
   BankSnapshot,
+  CardControlPatch,
   CardStatus,
   CreatePaymentRequestCommand,
   PayIdTransferCommand,
@@ -23,6 +24,7 @@ import type {
 } from "./domain";
 import type { CardId, PaymentRequestId } from "./ids";
 import { defaultDemoResident, seedSnapshotForSlug } from "./fixtures";
+import { normalizeCardControls } from "./ledger";
 
 type BankStore = {
   snapshot: BankSnapshot;
@@ -41,6 +43,10 @@ type BankStore = {
     paymentRequestId: PaymentRequestId,
   ) => Promise<PaymentRequestResult>;
   updateCardStatus: (cardId: CardId, status: CardStatus) => Promise<void>;
+  updateCardControls: (
+    cardId: CardId,
+    patch: CardControlPatch,
+  ) => Promise<boolean>;
   reset: () => Promise<void>;
 };
 
@@ -70,9 +76,11 @@ function registerFromPayload(value: unknown): BankSnapshot | undefined {
   if (!isRecord(value) || !isBankSnapshot(value.snapshot)) {
     return undefined;
   }
-  return Array.isArray(value.snapshot.paymentRequests)
-    ? value.snapshot
-    : { ...value.snapshot, paymentRequests: [] };
+  const paymentRequests = Array.isArray(value.snapshot.paymentRequests)
+    ? value.snapshot.paymentRequests
+    : [];
+  const cards = value.snapshot.cards.map((card) => normalizeCardControls(card));
+  return { ...value.snapshot, cards, paymentRequests };
 }
 
 const transferFailureKinds: Record<TransferFailure["kind"], true> = {
@@ -255,14 +263,23 @@ export function BankProvider({
       return postPaymentRequest({ action: "cancel", paymentRequestId });
     },
     async updateCardStatus(cardId, status) {
-      const response = await fetch("/api/cards", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cardId, status }),
-      });
-      if (!response.ok) return;
-      const next = registerFromPayload(await response.json());
-      if (next) setSnapshot(next);
+      await value.updateCardControls(cardId, { status });
+    },
+    async updateCardControls(cardId, patch) {
+      try {
+        const response = await fetch("/api/cards", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cardId, ...patch }),
+        });
+        if (!response.ok) return false;
+        const next = registerFromPayload(await response.json());
+        if (!next) return false;
+        setSnapshot(next);
+        return true;
+      } catch {
+        return false;
+      }
     },
     async reset() {
       const response = await fetch("/api/reset", {

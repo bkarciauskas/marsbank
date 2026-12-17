@@ -5,7 +5,8 @@ import {
 } from "../demo/ledger-faults";
 import { DEMO_SCENARIO_COOKIE, scenarioFromCookie } from "../demo/scenarios";
 import type {
-  CardStatus,
+  CardChannels,
+  CardControlPatch,
   HostedPaymentRequestCommand,
   HostedTransferCommand,
   PayIdScheme,
@@ -113,17 +114,63 @@ export function parseTransfer(value: unknown): ParsedTransfer | undefined {
   return undefined;
 }
 
+export type ParsedCardUpdate = {
+  cardId: CardId;
+  patch: CardControlPatch;
+};
+
 export function parseCardUpdate(
   value: unknown,
-): { cardId: CardId; status: CardStatus } | undefined {
-  if (
-    !isRecord(value) ||
-    !isString(value.cardId) ||
-    (value.status !== "active" && value.status !== "frozen")
-  ) {
+): ParsedCardUpdate | undefined {
+  if (!isRecord(value) || !isString(value.cardId) || value.cardId.length === 0) {
     return undefined;
   }
-  return { cardId: cardId(value.cardId), status: value.status };
+
+  const patch: CardControlPatch = {};
+  let hasField = false;
+
+  if (value.status !== undefined) {
+    if (value.status !== "active" && value.status !== "frozen") {
+      return undefined;
+    }
+    patch.status = value.status;
+    hasField = true;
+  }
+
+  if (value.solSpendCap !== undefined) {
+    if (value.solSpendCap === null) {
+      patch.solSpendCap = null;
+    } else if (
+      typeof value.solSpendCap === "number" &&
+      Number.isSafeInteger(value.solSpendCap) &&
+      value.solSpendCap > 0
+    ) {
+      patch.solSpendCap = tokens(value.solSpendCap);
+    } else {
+      return undefined;
+    }
+    hasField = true;
+  }
+
+  if (value.channels !== undefined) {
+    if (!isRecord(value.channels)) return undefined;
+    const keys = Object.keys(value.channels);
+    if (keys.length === 0) return undefined;
+    const channels: Partial<CardChannels> = {};
+    for (const key of keys) {
+      if (key !== "airlockTap" && key !== "offHabitatRemote") {
+        return undefined;
+      }
+      const entry = value.channels[key];
+      if (typeof entry !== "boolean") return undefined;
+      channels[key] = entry;
+    }
+    patch.channels = channels;
+    hasField = true;
+  }
+
+  if (!hasField) return undefined;
+  return { cardId: cardId(value.cardId), patch };
 }
 
 export function parsePaymentRequestCommand(

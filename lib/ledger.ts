@@ -1,6 +1,9 @@
 import type {
   Account,
   BankSnapshot,
+  Card,
+  CardControlPatch,
+  CardControls,
   CardStatus,
   CreditAccount,
   OffsetAccount,
@@ -335,18 +338,103 @@ export function applyIncomingResidentTransfer(
   };
 }
 
+export const DEFAULT_CARD_SOL_SPEND_CAP: Record<Card["form"], TokenAmount> = {
+  physical: tokens(50_000),
+  virtual: tokens(100_000),
+};
+
+export function defaultCardControls(form: Card["form"]): CardControls {
+  return {
+    solSpendCap: DEFAULT_CARD_SOL_SPEND_CAP[form],
+    channels: {
+      airlockTap: true,
+      offHabitatRemote: true,
+    },
+  };
+}
+
+export function normalizeCardControls(
+  card: Omit<Card, "controls"> & { controls?: Partial<CardControls> },
+): Card {
+  const defaults = defaultCardControls(card.form);
+  const rawCap = card.controls?.solSpendCap;
+  const solSpendCap =
+    rawCap === null
+      ? null
+      : typeof rawCap === "number" && Number.isSafeInteger(rawCap) && rawCap > 0
+        ? tokens(rawCap)
+        : defaults.solSpendCap;
+  const rawChannels = card.controls?.channels;
+  return {
+    ...card,
+    controls: {
+      solSpendCap,
+      channels: {
+        airlockTap:
+          typeof rawChannels?.airlockTap === "boolean"
+            ? rawChannels.airlockTap
+            : defaults.channels.airlockTap,
+        offHabitatRemote:
+          typeof rawChannels?.offHabitatRemote === "boolean"
+            ? rawChannels.offHabitatRemote
+            : defaults.channels.offHabitatRemote,
+      },
+    },
+  };
+}
+
+export function updateCard(
+  snapshot: BankSnapshot,
+  cardId: CardId,
+  patch: CardControlPatch,
+): BankSnapshot {
+  if (
+    patch.solSpendCap !== undefined &&
+    patch.solSpendCap !== null &&
+    (!Number.isSafeInteger(patch.solSpendCap) || patch.solSpendCap <= 0)
+  ) {
+    return snapshot;
+  }
+
+  let matched = false;
+  const cards = snapshot.cards.map((rawCard) => {
+    const card = normalizeCardControls(rawCard);
+    if (card.id !== cardId) return card;
+    matched = true;
+    return {
+      ...card,
+      status: patch.status ?? card.status,
+      controls: {
+        solSpendCap:
+          patch.solSpendCap === undefined
+            ? card.controls.solSpendCap
+            : patch.solSpendCap,
+        channels: {
+          airlockTap:
+            patch.channels?.airlockTap ?? card.controls.channels.airlockTap,
+          offHabitatRemote:
+            patch.channels?.offHabitatRemote ??
+            card.controls.channels.offHabitatRemote,
+        },
+      },
+    };
+  });
+
+  if (!matched) return snapshot;
+
+  return {
+    ...snapshot,
+    revision: snapshot.revision + 1,
+    cards,
+  };
+}
+
 export function setCardStatus(
   snapshot: BankSnapshot,
   cardId: CardId,
   status: CardStatus,
 ): BankSnapshot {
-  return {
-    ...snapshot,
-    revision: snapshot.revision + 1,
-    cards: snapshot.cards.map((card) =>
-      card.id === cardId ? { ...card, status } : card,
-    ),
-  };
+  return updateCard(snapshot, cardId, { status });
 }
 
 export function accountById(

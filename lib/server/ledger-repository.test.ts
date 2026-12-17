@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HostedTransferCommand } from "../domain";
-import { accountId } from "../ids";
+import { accountId, cardId } from "../ids";
 import { availableBalance, displayBalance } from "../ledger";
 import { tokens } from "../money";
 import { createMemoryLedgerRepository } from "./ledger-repository";
@@ -230,5 +230,71 @@ describe("shared ledger repository", () => {
     await repository.resetAll("aaron");
     expect((await repository.getRegister("aaron")).paymentRequests).toEqual([]);
     expect((await repository.getRegister("ben")).paymentRequests).toEqual([]);
+  });
+
+  it("persists per-card sol spend caps and channel toggles and restores them on reset", async () => {
+    const repository = createMemoryLedgerRepository();
+
+    const updated = await repository.updateCardControls(
+      "cameron",
+      cardId("card-everyday"),
+      {
+        solSpendCap: tokens(30_000),
+        channels: { airlockTap: false, offHabitatRemote: true },
+      },
+    );
+    expect(
+      updated.cards.find((card) => card.id === "card-everyday")?.controls,
+    ).toEqual({
+      solSpendCap: 30_000,
+      channels: { airlockTap: false, offHabitatRemote: true },
+    });
+
+    const cleared = await repository.updateCardControls(
+      "cameron",
+      cardId("card-credit"),
+      {
+        solSpendCap: null,
+        channels: { offHabitatRemote: false },
+      },
+    );
+    expect(
+      cleared.cards.find((card) => card.id === "card-credit")?.controls,
+    ).toEqual({
+      solSpendCap: null,
+      channels: { airlockTap: true, offHabitatRemote: false },
+    });
+
+    const persisted = await repository.getRegister("cameron");
+    expect(
+      persisted.cards.find((card) => card.id === "card-everyday")?.controls
+        .solSpendCap,
+    ).toBe(30_000);
+    expect(
+      persisted.cards.find((card) => card.id === "card-credit")?.controls
+        .solSpendCap,
+    ).toBeNull();
+
+    const other = await repository.getRegister("aaron");
+    expect(
+      other.cards.find((card) => card.id === "card-everyday")?.controls,
+    ).toEqual({
+      solSpendCap: 50_000,
+      channels: { airlockTap: true, offHabitatRemote: true },
+    });
+
+    const restored = await repository.resetAll("cameron");
+    expect(
+      restored.cards.find((card) => card.id === "card-everyday")?.controls,
+    ).toEqual({
+      solSpendCap: 50_000,
+      channels: { airlockTap: true, offHabitatRemote: true },
+    });
+    expect(
+      restored.cards.find((card) => card.id === "card-credit")?.controls,
+    ).toEqual({
+      solSpendCap: 100_000,
+      channels: { airlockTap: true, offHabitatRemote: true },
+    });
   });
 });
