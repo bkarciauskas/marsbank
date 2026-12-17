@@ -183,6 +183,11 @@ describe("AccountDetailPage", () => {
     expect(
       screen.getByText("No card spend posted in Sol 21."),
     ).toBeInTheDocument();
+    const movementSols = screen
+      .getAllByText(/^Sol \d+$/)
+      .map((heading) => heading.textContent);
+    expect(movementSols[0]).toBe("Sol 20");
+    expect(movementSols).not.toContain("Sol 21");
     expect(
       screen.getByRole("link", { name: "Clear balance" }),
     ).toHaveAttribute(

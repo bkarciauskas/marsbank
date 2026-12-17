@@ -17,6 +17,7 @@ import {
   offsetAccounts,
 } from "@/lib/ledger";
 import { formatTokens } from "@/lib/money";
+import { latestPostedTime } from "@/lib/sol";
 import { useBank } from "@/lib/store";
 
 function heroFigure(account: Account): { label: string; spendable: boolean } {
@@ -55,6 +56,12 @@ export default function AccountDetailPage() {
   const transactions = snapshot.transactions.filter(
     (transaction) => transaction.accountId === account.id,
   );
+  const ledgerPostedAt =
+    snapshot.transactions.length > 0
+      ? latestPostedTime(
+          snapshot.transactions.map((transaction) => transaction.postedOn),
+        )
+      : undefined;
   const linkedLoan =
     account.kind === "offset"
       ? snapshot.accounts.find(
@@ -182,7 +189,10 @@ export default function AccountDetailPage() {
             <p>Every posted token movement, stamped to its sol.</p>
           </div>
         </div>
-        <TransactionList transactions={transactions} />
+        <TransactionList
+          latestPostedAt={ledgerPostedAt}
+          transactions={transactions}
+        />
       </section>
     </div>
   );
