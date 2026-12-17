@@ -5,8 +5,32 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { TransactionList } from "@/components/banking/transaction-list";
+import type { Account, Transaction } from "@/lib/domain";
 import { statementCsv, type StatementCsv } from "@/lib/statement-csv";
 import { useBank } from "@/lib/store";
+
+function accountMatches(account: Account | undefined, needle: string): boolean {
+  if (!account || needle.length === 0) {
+    return false;
+  }
+  return [account.name, account.productName, account.branch, account.number].some(
+    (field) => field.toLowerCase().includes(needle),
+  );
+}
+
+function transactionMatches(
+  transaction: Transaction,
+  needle: string,
+  accountsById: Map<Account["id"], Account>,
+): boolean {
+  if (needle.length === 0) {
+    return true;
+  }
+  if (transaction.description.toLowerCase().includes(needle)) {
+    return true;
+  }
+  return accountMatches(accountsById.get(transaction.accountId), needle);
+}
 
 function saveFile(file: StatementCsv): void {
   const url = URL.createObjectURL(
@@ -23,11 +47,12 @@ function ActivityRegister() {
   const { snapshot } = useBank();
   const query = (useSearchParams().get("q") ?? "").trim();
   const needle = query.toLowerCase();
+  const accountsById = new Map(snapshot.accounts.map((account) => [account.id, account]));
   const transactions =
     needle.length === 0
       ? snapshot.transactions
       : snapshot.transactions.filter((transaction) =>
-          transaction.description.toLowerCase().includes(needle),
+          transactionMatches(transaction, needle, accountsById),
         );
 
   return (
