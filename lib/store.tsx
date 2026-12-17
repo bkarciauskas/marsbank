@@ -2,8 +2,10 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -178,16 +180,36 @@ export function BankProvider({
   const [snapshot, setSnapshot] = useState<BankSnapshot>(() =>
     cloneSeed(customerSlug),
   );
+  const resetEpochRef = useRef(0);
+  const appliedSeqRef = useRef(0);
+
+  const applySnapshot = useCallback(
+    (next: BankSnapshot, epoch: number, startedAtSeq?: number): boolean => {
+      if (epoch !== resetEpochRef.current) return false;
+      const hadConcurrentUpdate =
+        startedAtSeq !== undefined && appliedSeqRef.current > startedAtSeq;
+      appliedSeqRef.current += 1;
+      setSnapshot((current) =>
+        hadConcurrentUpdate && next.revision < current.revision
+          ? current
+          : next,
+      );
+      return true;
+    },
+    [],
+  );
 
   useEffect(() => {
     let active = true;
     async function refresh() {
       if (document.visibilityState === "hidden") return;
+      const epoch = resetEpochRef.current;
+      const startedAtSeq = appliedSeqRef.current;
       const response = await fetch("/api/register", { cache: "no-store" });
       if (!response.ok) return;
       const next = registerFromPayload(await response.json());
       if (active && next) {
-        setSnapshot(next);
+        applySnapshot(next, epoch, startedAtSeq);
       }
     }
     void refresh();
@@ -198,13 +220,15 @@ export function BankProvider({
       window.clearInterval(timer);
       window.removeEventListener("focus", refresh);
     };
-  }, [customerSlug]);
+  }, [applySnapshot, customerSlug]);
 
   async function postTransfer(
     command:
       | ({ kind: "own" } & TransferCommand)
       | ({ kind: "payid" } & PayIdTransferCommand),
   ): Promise<TransferResult> {
+    const epoch = resetEpochRef.current;
+    const startedAtSeq = appliedSeqRef.current;
     try {
       const response = await fetch("/api/transfers", {
         method: "POST",
@@ -213,7 +237,9 @@ export function BankProvider({
       });
       const result = transferFromPayload(await response.json());
       if (!result) return { kind: "network" };
-      if (result.kind === "ok") setSnapshot(result.snapshot);
+      if (result.kind === "ok") {
+        applySnapshot(result.snapshot, epoch, startedAtSeq);
+      }
       return result;
     } catch {
       return { kind: "network" };
@@ -227,6 +253,8 @@ export function BankProvider({
       | { action: "decline"; paymentRequestId: PaymentRequestId }
       | { action: "cancel"; paymentRequestId: PaymentRequestId },
   ): Promise<PaymentRequestResult> {
+    const epoch = resetEpochRef.current;
+    const startedAtSeq = appliedSeqRef.current;
     try {
       const response = await fetch("/api/requests", {
         method: "POST",
@@ -235,7 +263,9 @@ export function BankProvider({
       });
       const result = paymentRequestFromPayload(await response.json());
       if (!result) return { kind: "network" };
-      if (result.kind === "ok") setSnapshot(result.snapshot);
+      if (result.kind === "ok") {
+        applySnapshot(result.snapshot, epoch, startedAtSeq);
+      }
       return result;
     } catch {
       return { kind: "network" };
@@ -266,6 +296,8 @@ export function BankProvider({
       await value.updateCardControls(cardId, { status });
     },
     async updateCardControls(cardId, patch) {
+      const epoch = resetEpochRef.current;
+      const startedAtSeq = appliedSeqRef.current;
       try {
         const response = await fetch("/api/cards", {
           method: "PATCH",
@@ -275,10 +307,7 @@ export function BankProvider({
         if (!response.ok) return false;
         const next = registerFromPayload(await response.json());
         if (!next) return false;
-        setSnapshot((current) =>
-          next.revision < current.revision ? current : next,
-        );
-        return true;
+        return applySnapshot(next, epoch, startedAtSeq);
       } catch {
         return false;
       }
@@ -291,7 +320,11 @@ export function BankProvider({
       });
       if (!response.ok) return;
       const next = registerFromPayload(await response.json());
-      if (next) setSnapshot(next);
+      if (next) {
+        resetEpochRef.current += 1;
+        appliedSeqRef.current += 1;
+        setSnapshot(next);
+      }
     },
   };
 
