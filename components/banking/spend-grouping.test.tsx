@@ -47,6 +47,26 @@ describe("SpendGroupingPanel", () => {
     ).toHaveAttribute("href", first.href);
   });
 
+  it("renders static rows when series items omit href", () => {
+    const { report } = flowPage(seedSnapshot, { kind: "overview" });
+    render(
+      <SpendGroupingPanel
+        grouping={spendGrouping(report, "habit", { linkRows: false })}
+        title="Sol 21 card spend"
+        copy="Outgoing card spend in the current sol, grouped by habit."
+      />,
+    );
+
+    expect(screen.queryAllByRole("link")).toEqual([]);
+    expect(document.querySelectorAll(".spend-plot-seg").length).toBeGreaterThan(
+      0,
+    );
+    expect(
+      document.querySelectorAll(".spend-series .spend-series-row").length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByText("Food")).toBeInTheDocument();
+  });
+
   it("states when nothing has gone out", () => {
     const empty = flowPage(
       { ...seedSnapshot, transactions: [] },

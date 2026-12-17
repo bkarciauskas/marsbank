@@ -37,7 +37,7 @@ export function ReportsRegister({ drill }: { drill: DrillView }) {
   );
 
   return (
-    <div className="desk">
+    <div className="desk desk-reports">
       <div className="desk-intro">
         <div>
           <h1>Posted movement</h1>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { SpendGrouping, SpendSeries } from "@/lib/flow-report";
 import { groupTokens } from "@/lib/money";
-import "./reports-surface.css";
+import "./spend-grouping.css";
 
 const HABIT_SWATCH = {
   habitat: "var(--blue)",
@@ -86,30 +86,54 @@ export function SpendGroupingPanel({
         <>
           <p className="sr-only">{plotLabel(grouping)}</p>
           <div className="spend-plot">
-            {grouping.series.map((row, index) => (
-              <Link
-                key={row.key}
-                href={row.href}
-                className="spend-plot-seg"
-                style={{
-                  flexGrow: row.share,
-                  background: seriesSwatch(grouping, row, index),
-                }}
-                aria-label={seriesName(row)}
-              />
-            ))}
+            {grouping.series.map((row, index) => {
+              const segStyle = {
+                flexGrow: row.share,
+                background: seriesSwatch(grouping, row, index),
+              };
+              if (row.href) {
+                return (
+                  <Link
+                    key={row.key}
+                    href={row.href}
+                    className="spend-plot-seg"
+                    style={segStyle}
+                    aria-label={seriesName(row)}
+                  />
+                );
+              }
+              return (
+                <span
+                  key={row.key}
+                  className="spend-plot-seg"
+                  style={segStyle}
+                  aria-hidden="true"
+                />
+              );
+            })}
           </div>
           <ul className="spend-series">
             {grouping.series.map((row, index) => {
               const ink = seriesSwatch(grouping, row, index);
+              const content = (
+                <>
+                  <span className="spend-swatch" style={{ background: ink }} />
+                  <span>{row.label}</span>
+                  <strong>
+                    −{groupTokens(row.amount)} <small>MT</small>
+                  </strong>
+                  <span className="spend-share">{shareLabel(row.share)}</span>
+                </>
+              );
               return (
                 <li key={row.key}>
-                  <Link href={row.href} aria-label={seriesName(row)}>
-                    <span className="spend-swatch" style={{ background: ink }} />
-                    <span>{row.label}</span>
-                    <strong>−{groupTokens(row.amount)} <small>MT</small></strong>
-                    <span className="spend-share">{shareLabel(row.share)}</span>
-                  </Link>
+                  {row.href ? (
+                    <Link href={row.href} aria-label={seriesName(row)}>
+                      {content}
+                    </Link>
+                  ) : (
+                    <div className="spend-series-row">{content}</div>
+                  )}
                 </li>
               );
             })}

@@ -259,7 +259,7 @@ describe("spendGrouping", () => {
 });
 
 describe("accountCurrentSolSpend", () => {
-  it("groups Expedition Credit current-sol outgoing spend by habit with report drill links", () => {
+  it("groups Expedition Credit current-sol outgoing spend by habit without register-wide report links", () => {
     const spend = accountCurrentSolSpend(seedSnapshot, accountId("acc-credit"));
 
     expect(spend.sol).toBe(21);
@@ -316,7 +316,6 @@ describe("accountCurrentSolSpend", () => {
       {
         key: "food",
         label: "Food",
-        href: "/banking/reports?view=habit&habit=food",
         amount: 3_000,
         share: 7_500,
         count: 1,
@@ -324,7 +323,6 @@ describe("accountCurrentSolSpend", () => {
       {
         key: "transit",
         label: "Transit",
-        href: "/banking/reports?view=habit&habit=transit",
         amount: 1_000,
         share: 2_500,
         count: 1,

@@ -95,7 +95,7 @@ export type SpendAxis = "habit" | "account";
 export type SpendSeries = {
   key: string;
   label: string;
-  href: string;
+  href?: string;
   amount: TokenAmount;
   share: ShareBps;
   count: number;
@@ -209,7 +209,7 @@ export function accountCurrentSolSpend(
     classifyMovement(transaction, snapshot.accounts),
   );
   const report = reduceFlow(movements);
-  const grouping = spendGrouping(report, "habit");
+  const grouping = spendGrouping(report, "habit", { linkRows: false });
   const transactionCount = grouping.series.reduce(
     (sum, row) => sum + row.count,
     0,
@@ -225,7 +225,9 @@ export function accountCurrentSolSpend(
 export function spendGrouping(
   report: FlowReport,
   axis: SpendAxis,
+  options?: { linkRows?: boolean },
 ): SpendGrouping {
+  const linkRows = options?.linkRows ?? true;
   const outgoing = report.movements.filter(
     (movement) => movement.flow === "out",
   );
@@ -276,7 +278,7 @@ export function spendGrouping(
     series.push({
       key,
       label: bucket.label,
-      href: bucket.href,
+      ...(linkRows ? { href: bucket.href } : {}),
       amount: tokens(bucket.amount),
       share,
       count: bucket.count,
