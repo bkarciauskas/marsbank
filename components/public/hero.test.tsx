@@ -1,11 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { Hero } from "./hero";
-
-vi.mock("./survey-field", () => ({
-  SurveyField: () => <div data-testid="survey-field" />,
-}));
 
 describe("Hero", () => {
   it("states the Mars Bank headline", () => {
