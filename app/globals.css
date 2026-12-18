@@ -281,7 +281,6 @@ svg {
 .hero {
   display: grid;
   min-height: 650px;
-  grid-template-columns: minmax(420px, 42%) 1fr;
   background: var(--ink);
 }
 
@@ -310,18 +309,6 @@ html[data-theme="light"] .mobile-bank-nav {
   color: var(--paper);
 }
 
-.hero-copy::after {
-  position: absolute;
-  top: 50%;
-  right: -14px;
-  width: 28px;
-  height: 28px;
-  background: var(--ink);
-  border: 1px solid var(--nav-rule);
-  content: "";
-  transform: rotate(45deg);
-}
-
 .hero-copy h1 {
   max-width: 590px;
   margin: 0;
@@ -338,10 +325,10 @@ html[data-theme="light"] .mobile-bank-nav {
 }
 
 .hero-body {
-  max-width: 420px;
+  max-width: 500px;
   margin: 22px 0 0;
   color: #b7c4c1;
-  font-size: 18px;
+  font-size: 22px;
 }
 
 .hero-action {
@@ -383,37 +370,6 @@ html[data-theme="light"] .mobile-bank-nav {
   color: var(--oxide);
   font-family: var(--display);
   letter-spacing: 0.12em;
-}
-
-.hero-image {
-  position: relative;
-  min-height: 650px;
-  overflow: hidden;
-  background: var(--ink);
-}
-
-.survey-field,
-.survey-plate {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 35%;
-}
-
-.survey-field {
-  display: block;
-  opacity: 0;
-  touch-action: pan-y;
-}
-
-.survey-field.is-live {
-  opacity: 1;
-}
-
-.hero-image:has(.survey-field.is-live) .survey-plate {
-  opacity: 0;
 }
 
 .mars-orbit {
@@ -1852,10 +1808,6 @@ html[data-theme="light"] .survey-select-list li.is-active {
     font-size: 13px;
   }
 
-  .hero {
-    grid-template-columns: 48% 52%;
-  }
-
   .hero-copy {
     padding-left: 0;
     padding-right: 44px;
@@ -1951,25 +1903,9 @@ html[data-theme="light"] .survey-select-list li.is-active {
     flex-direction: column-reverse;
   }
 
-  .hero-copy,
-  .hero-image {
-    min-height: auto;
-  }
-
-  .hero-image {
-    height: 430px;
-  }
-
   .hero-copy {
+    min-height: auto;
     padding: 50px 28px 38px;
-  }
-
-  .hero-copy::after {
-    top: 50%;
-    right: auto;
-    left: 48px;
-    width: 28px;
-    height: 28px;
   }
 
   .hero-ticks {
@@ -2113,10 +2049,6 @@ html[data-theme="light"] .survey-select-list li.is-active {
   .main-nav .mars-mark {
     width: 30px;
     height: 30px;
-  }
-
-  .hero-image {
-    height: 330px;
   }
 
   .mars-orbit {

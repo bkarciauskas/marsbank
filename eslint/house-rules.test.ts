@@ -207,7 +207,6 @@ export const probe = postgres;
 
     const results = await eslint.lintFiles([
       "app/page.test.tsx",
-      "components/public/survey-field.test.tsx",
       "components/public/token-story-slides.test.tsx",
     ]);
     const warnings = results.flatMap((result) =>
