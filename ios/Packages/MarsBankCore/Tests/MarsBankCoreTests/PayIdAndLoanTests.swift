@@ -56,6 +56,11 @@ final class PayIdAndLoanTests: XCTestCase {
         XCTAssertEqual(amountResults.first?.transaction.description, "Valles Lift Transit")
         XCTAssertEqual(amountResults.first?.habit, .transit)
 
+        // Comma-only query matches only movements containing a comma, not every movement.
+        let commaResults = HabitClassifier.filter(snapshot: cameron, query: ",")
+        XCTAssertLessThan(commaResults.count, cameron.transactions.count)
+        XCTAssertTrue(commaResults.allSatisfy { $0.transaction.amount.grouped.contains(",") })
+
         // Habit filter works cleanly.
         let foodResults = HabitClassifier.filter(snapshot: cameron, habit: .food)
         XCTAssertFalse(foodResults.isEmpty)

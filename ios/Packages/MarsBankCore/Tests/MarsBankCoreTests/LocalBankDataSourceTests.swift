@@ -41,8 +41,12 @@ final class LocalBankDataSourceTests: XCTestCase {
         let replay = await store.sendPayId(sendCommand, requestId: "idem-req-001")
         XCTAssertEqual(replay, firstResult)
 
-        // Reload from UserDefaults in a fresh instance and verify Ben received the 25,000 MT credit.
+        // Reload from UserDefaults in a fresh instance and verify idempotency survives relaunch.
         let reloaded = LocalBankDataSource(suiteName: suiteName, nowProvider: { fixedNow })
+        let replayAfterRelaunch = await reloaded.sendPayId(sendCommand, requestId: "idem-req-001")
+        XCTAssertEqual(replayAfterRelaunch, firstResult)
+
+        // Verify Ben received the 25,000 MT credit exactly once.
         let benSnapshot = try await reloaded.switchResident(slug: "ben")
         XCTAssertEqual(
             LedgerEngine.availableBalance(for: LedgerEngine.account(id: "acc-everyday", in: benSnapshot)!),
@@ -110,5 +114,53 @@ final class LocalBankDataSourceTests: XCTestCase {
         )
         let updated = await store.updateCardControls(cardId: "card-everyday", controls: controls)
         XCTAssertEqual(updated.cards.first { $0.id == "card-everyday" }?.controls, controls)
+    }
+
+    func testIdempotencyScopesToActiveResidentAndPersistsAcrossRelaunch() async throws {
+        let fixedNow = SolClock.parseISO8601("2026-08-25T17:00:00.000Z")!
+        let store = LocalBankDataSource(suiteName: suiteName, nowProvider: { fixedNow })
+
+        let cameronCommand = TransferCommand(
+            from: "acc-everyday",
+            to: "acc-reserve",
+            amount: TokenAmount(10_000),
+            description: "Reserve sweep"
+        )
+        let cameronResult = await store.transfer(cameronCommand, requestId: "shared-req-001")
+        guard case .ok(let cameronAfter) = cameronResult else {
+            return XCTFail("Expected Cameron transfer to succeed")
+        }
+
+        let reloaded = LocalBankDataSource(suiteName: suiteName, nowProvider: { fixedNow })
+        let cameronReplay = await reloaded.transfer(cameronCommand, requestId: "shared-req-001")
+        XCTAssertEqual(cameronReplay, .ok(cameronAfter))
+
+        _ = try await reloaded.switchResident(slug: "ben")
+        let benCommand = TransferCommand(
+            from: "acc-everyday",
+            to: "acc-reserve",
+            amount: TokenAmount(5_000),
+            description: "Ben sweep"
+        )
+        let benResult = await reloaded.transfer(benCommand, requestId: "shared-req-001")
+        guard case .ok(let benAfter) = benResult else {
+            return XCTFail("Expected Ben transfer with same requestId to succeed")
+        }
+        XCTAssertEqual(benAfter.customer.id, "customer-ben")
+        XCTAssertEqual(
+            LedgerEngine.availableBalance(for: LedgerEngine.account(id: "acc-everyday", in: benAfter)!),
+            TokenAmount(1_000_312_750 - 5_000)
+        )
+    }
+
+    func testUnknownSlugDoesNotPersistBogusRegisterKey() async throws {
+        let store = LocalBankDataSource(suiteName: suiteName)
+        _ = await store.snapshot(forSlug: "not-a-resident")
+        _ = try await store.updateCardStatus(cardId: "card-everyday", status: .frozen)
+
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let data = try XCTUnwrap(defaults.data(forKey: "marsbank.local.registers.v1"))
+        let decoded = try JSONDecoder().decode([String: BankSnapshot].self, from: data)
+        XCTAssertNil(decoded["not-a-resident"])
     }
 }

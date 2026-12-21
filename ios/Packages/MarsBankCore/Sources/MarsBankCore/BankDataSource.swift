@@ -42,12 +42,13 @@ public extension BankDataSource {
 public actor LocalBankDataSource: BankDataSource {
     private static let registersStorageKey = "marsbank.local.registers.v1"
     private static let activeSlugStorageKey = "marsbank.local.activeSlug.v1"
+    private static let processedTransfersStorageKey = "marsbank.local.processedTransfers.v1"
 
     private let defaults: UserDefaults?
     private let nowProvider: @Sendable () -> Date
     private var registers: [String: BankSnapshot]
     private var activeSlug: String
-    private var processedTransfers: [String: TransferResult] = [:]
+    private var processedTransfers: [String: [String: BankSnapshot]]
 
     public init(
         suiteName: String? = nil,
@@ -70,8 +71,18 @@ public actor LocalBankDataSource: BankDataSource {
            let decoded = try? JSONDecoder().decode([String: BankSnapshot].self, from: data),
            !decoded.isEmpty {
             self.registers = decoded
+            if let processedData = defaults.data(forKey: Self.processedTransfersStorageKey),
+               let decodedProcessed = try? JSONDecoder().decode(
+                   [String: [String: BankSnapshot]].self,
+                   from: processedData
+               ) {
+                self.processedTransfers = decodedProcessed
+            } else {
+                self.processedTransfers = [:]
+            }
         } else {
             self.registers = SeedResidents.allSeedSnapshots()
+            self.processedTransfers = [:]
         }
 
         if let defaults = resolvedDefaults,
@@ -99,11 +110,14 @@ public actor LocalBankDataSource: BankDataSource {
     }
 
     public func snapshot(forSlug slug: String) -> BankSnapshot {
-        if let existing = registers[slug] {
+        guard let resident = SeedResidents.resident(forSlug: slug) else {
+            return SeedResidents.snapshot(for: SeedResidents.cameron)
+        }
+        if let existing = registers[resident.slug] {
             return existing
         }
-        let seeded = SeedResidents.snapshot(forSlug: slug)
-        registers[slug] = seeded
+        let seeded = SeedResidents.snapshot(for: resident)
+        registers[resident.slug] = seeded
         return seeded
     }
 
@@ -135,22 +149,22 @@ public actor LocalBankDataSource: BankDataSource {
     }
 
     public func transfer(_ command: TransferCommand, requestId: String) async -> TransferResult {
-        if let cached = processedTransfers[requestId] {
-            return cached
+        if let cached = processedTransfers[activeSlug]?[requestId] {
+            return .ok(cached)
         }
         let current = snapshotForActiveResident()
         let result = LedgerEngine.applyTransfer(snapshot: current, command: command, now: nowProvider())
         if case .ok(let updated) = result {
             registers[activeSlug] = updated
-            processedTransfers[requestId] = result
+            processedTransfers[activeSlug, default: [:]][requestId] = updated
             persist()
         }
         return result
     }
 
     public func sendPayId(_ command: PayIdTransferCommand, requestId: String) async -> TransferResult {
-        if let cached = processedTransfers[requestId] {
-            return cached
+        if let cached = processedTransfers[activeSlug]?[requestId] {
+            return .ok(cached)
         }
         let senderSnapshot = snapshotForActiveResident()
         let recipientResident = SeedResidents.resident(forEmail: command.payee.id)
@@ -173,10 +187,9 @@ public actor LocalBankDataSource: BankDataSource {
             if let rSlug = outcome.recipientSlug, let rSnapshot = outcome.recipient {
                 registers[rSlug] = rSnapshot
             }
-            let result: TransferResult = .ok(outcome.sender)
-            processedTransfers[requestId] = result
+            processedTransfers[activeSlug, default: [:]][requestId] = outcome.sender
             persist()
-            return result
+            return .ok(outcome.sender)
         }
     }
 
@@ -298,6 +311,9 @@ public actor LocalBankDataSource: BankDataSource {
         guard let defaults else { return }
         if let encoded = try? JSONEncoder().encode(registers) {
             defaults.set(encoded, forKey: Self.registersStorageKey)
+        }
+        if let encodedProcessed = try? JSONEncoder().encode(processedTransfers) {
+            defaults.set(encodedProcessed, forKey: Self.processedTransfersStorageKey)
         }
         defaults.set(activeSlug, forKey: Self.activeSlugStorageKey)
     }

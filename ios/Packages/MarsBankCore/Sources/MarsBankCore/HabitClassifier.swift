@@ -110,7 +110,7 @@ public enum HabitClassifier {
                 if payee.id.lowercased().contains(trimmedQuery) { return true }
             }
             if txn.amount.grouped.lowercased().contains(trimmedQuery) { return true }
-            if String(txn.amount.rawValue).contains(digitsQuery) { return true }
+            if !digitsQuery.isEmpty && String(txn.amount.rawValue).contains(digitsQuery) { return true }
             return false
         }
     }
