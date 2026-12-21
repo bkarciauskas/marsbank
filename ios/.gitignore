@@ -1,0 +1,25 @@
+# Generated Xcode project (rebuilt via `xcodegen generate`)
+*.xcodeproj
+*.xcworkspace
+
+# Build artifacts & caches
+DerivedData/
+build/
+.build/
+.swiftpm/
+*.xcresult
+*.xcarchive
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Local signing material (never commit)
+*.p8
+*.p12
+*.mobileprovision
+*.cer
+
+# User Xcode state
+xcuserdata/
+*.xcuserstate
+.DS_Store
