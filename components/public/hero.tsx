@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { SurveyField } from "@/components/public/survey-field";
 
 const ticks = [
   "Mars-local accounts",
@@ -27,9 +26,6 @@ export function Hero() {
             </li>
           ))}
         </ul>
-      </div>
-      <div className="hero-image">
-        <SurveyField />
       </div>
     </section>
   );

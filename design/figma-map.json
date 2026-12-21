@@ -168,10 +168,6 @@
         "18:18"
       ]
     },
-    "components/public/survey-field.tsx": {
-      "status": "ignored",
-      "reason": "Used only by the marketing hero, v2"
-    },
     "components/public/token-story-slides.tsx": {
       "status": "ignored",
       "reason": "Public marketing home, v2"
