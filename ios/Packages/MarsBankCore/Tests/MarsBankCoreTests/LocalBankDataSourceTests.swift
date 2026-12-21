@@ -163,4 +163,45 @@ final class LocalBankDataSourceTests: XCTestCase {
         let decoded = try JSONDecoder().decode([String: BankSnapshot].self, from: data)
         XCTAssertNil(decoded["not-a-resident"])
     }
+
+    func testNoncanonicalInitialAndPersistedSlugsCanonicalizeAndPersistWrites() async throws {
+        let fixedNow = SolClock.parseISO8601("2026-08-25T18:00:00.000Z")!
+        let store = LocalBankDataSource(
+            suiteName: suiteName,
+            initialSlug: " Cameron ",
+            nowProvider: { fixedNow }
+        )
+        let currentSlug = await store.currentResidentSlug
+        XCTAssertEqual(currentSlug, "cameron")
+
+        let transferResult = await store.transfer(
+            TransferCommand(
+                from: "acc-everyday",
+                to: "acc-reserve",
+                amount: TokenAmount(12_000),
+                description: "Canonical slug sweep"
+            ),
+            requestId: "canonical-req-001"
+        )
+        guard case .ok = transferResult else {
+            return XCTFail("Expected transfer to succeed")
+        }
+
+        let loaded = try await store.loadRegister()
+        XCTAssertEqual(
+            LedgerEngine.availableBalance(for: LedgerEngine.account(id: "acc-everyday", in: loaded)!),
+            TokenAmount(1_000_184_220 - 12_000)
+        )
+
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defaults.set(" Ben ", forKey: "marsbank.local.activeSlug.v1")
+
+        let reloaded = LocalBankDataSource(suiteName: suiteName, nowProvider: { fixedNow })
+        let reloadedSlug = await reloaded.currentResidentSlug
+        XCTAssertEqual(reloadedSlug, "ben")
+
+        _ = try await reloaded.updateCardStatus(cardId: "card-everyday", status: .frozen)
+        let benLoaded = try await reloaded.loadRegister()
+        XCTAssertEqual(benLoaded.cards.first { $0.id == "card-everyday" }?.status, .frozen)
+    }
 }

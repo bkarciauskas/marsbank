@@ -87,10 +87,10 @@ public actor LocalBankDataSource: BankDataSource {
 
         if let defaults = resolvedDefaults,
            let storedSlug = defaults.string(forKey: Self.activeSlugStorageKey),
-           SeedResidents.resident(forSlug: storedSlug) != nil {
-            self.activeSlug = storedSlug
-        } else if SeedResidents.resident(forSlug: initialSlug) != nil {
-            self.activeSlug = initialSlug
+           let storedResident = SeedResidents.resident(forSlug: storedSlug) {
+            self.activeSlug = storedResident.slug
+        } else if let initialResident = SeedResidents.resident(forSlug: initialSlug) {
+            self.activeSlug = initialResident.slug
         } else {
             self.activeSlug = SeedResidents.cameron.slug
         }
