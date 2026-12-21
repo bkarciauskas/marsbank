@@ -65,6 +65,19 @@ describe("ActivityPage", () => {
     ).toHaveAttribute("href", "/banking/activity");
   });
 
+  it("matches movements by the name of the account they posted to", () => {
+    searchParams.set("q", "Expedition Credit");
+    const { container } = renderActivity();
+
+    const rows = container.querySelectorAll(".transaction-row");
+    const text = Array.from(rows).map((row) => row.textContent);
+
+    expect(screen.queryByText(/0 matching movements/i)).not.toBeInTheDocument();
+    expect(text.some((row) => /rim tram day pass/i.test(row ?? ""))).toBe(true);
+    expect(text.some((row) => /valles lift transit/i.test(row ?? ""))).toBe(true);
+    expect(text.every((row) => !/areology coffee/i.test(row ?? ""))).toBe(true);
+  });
+
   it("reports an empty result rather than a silently empty ledger", () => {
     searchParams.set("q", "phobos shipyard");
     renderActivity();

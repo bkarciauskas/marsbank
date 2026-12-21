@@ -23,12 +23,18 @@ function ActivityRegister() {
   const { snapshot } = useBank();
   const query = (useSearchParams().get("q") ?? "").trim();
   const needle = query.toLowerCase();
+  const accountsById = new Map(
+    snapshot.accounts.map((account) => [account.id, account]),
+  );
   const transactions =
     needle.length === 0
       ? snapshot.transactions
-      : snapshot.transactions.filter((transaction) =>
-          transaction.description.toLowerCase().includes(needle),
-        );
+      : snapshot.transactions.filter((transaction) => {
+          const account = accountsById.get(transaction.accountId);
+          return [transaction.description, account?.name, account?.productName].some(
+            (field) => field?.toLowerCase().includes(needle),
+          );
+        });
 
   return (
     <div className="desk-register">
