@@ -5,11 +5,18 @@ alwaysApply: true
 
 # Jira Stage Progression (`MARS`)
 
-`cloudId`: `564eb250-21c1-45d7-81f9-527d6bf705ad`. Live `MARS` workflow has only `To Do` (`11`), `In Progress` (`21`), and `Done` (`31`) — never pass `In Review`.
+`cloudId`: `564eb250-21c1-45d7-81f9-527d6bf705ad` | Board: `1189` (5-column `MARS` workflow; all 5 work types share all-to-all transitions):
+- `11` -> `To Do` (status `To Do`, ID `12189`, category `To Do`)
+- `21` -> `In Progress` (status `In Progress`, ID `12190`, category `In Progress`)
+- `2` -> `For review` (board column `For Review`, status `For review`, ID `12616`, category `To Do`)
+- `31` -> `Done` (status `Done`, ID `12191`, category `Done`)
+- `3` -> `Cancelled` (board column `Canceled`, status `Cancelled`, ID `11232`, category `Done`)
 
-- **Start work:** transition `To Do` -> `In Progress` (`21`).
-- **PR opens:** stay in `21`, comment PR URL via `addOrEditJiraIssueComment`, notify coordinator via `SendToAgent` to move Project task to `For Review`.
-- **PR merges:** transition -> `Done` (`31`) with merged PR URL comment.
-- **Unmerged non-`demo-example` PR closed:** transition back to `11` (unless `reset-demo-board` applies).
-- **Kept-open `demo-example` PRs (`#30`, `#31`, `#35`):** stay in `21`; never merge, close, or move to `Done`.
+Stage progression:
+- **Start work:** transition `To Do` -> `In Progress` (`21`) before starting implementation.
+- **PR opens (ready/awaiting review):** transition `In Progress` -> `For review` (`2`), comment PR URL via `addOrEditJiraIssueComment`, and notify coordinator via `SendToAgent` to move Project task to `For Review`.
+- **Kept-open `demo-example` PRs (`#30`, `#31`, `#35`):** stay in `For review` (`2`); never merge, close, or move to `Done` (`31`) or `Cancelled` (`3`).
+- **PR merges:** transition `For review` (or `In Progress`) -> `Done` (`31`) with merged PR URL comment.
+- **Unmerged feature PR closed to return work to backlog (including non-`demo-example` `MARS-5..11` PRs closed during demo reset):** transition back to `To Do` (`11`).
+- **Issue canceled/dropped (or ad-hoc `slack-demo`, non-seed bug-triage, or disposable `design-to-code`/`design-sync` ticket closed during demo reset):** transition to `Cancelled` (`3`). When `reset-demo-board` applies, follow its target states.
 - Verify transition IDs with `listJiraIssueTransitions` on non-`MARS` projects.
