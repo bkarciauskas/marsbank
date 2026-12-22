@@ -24,11 +24,11 @@ Run only when explicitly asked. Never edit `features.md` or `demo-plan.md`. Live
 3. **Agent SDK bug-triage reset (`marsbank-triage`):**
    - Bot runs on Cursor-managed hosting as Agent SDK deployment `marsbank-triage` from `https://origin.cursor.com/flylo-air/agent-sdk-demo` (`agents/marsbank-triage`, `@grok/agent-sdk`).
    - Keep `MARS-23` & `MARS-24` (`demo-bug-seed`) in `11` (`To Do`).
-   - JQL `project = MARS AND issuetype = Bug AND (labels is EMPTY OR labels not in (demo-bug-seed, canceled))` -> skip `demo-bug-seed`/`marsbank-plan`/`marsbank-ios`; add labels `canceled` + `demo-reset`, transition `3` (`Cancelled`); cancel ad-hoc Project tasks.
+   - JQL `project = MARS AND issuetype = Bug AND status != Cancelled AND (labels is EMPTY OR labels not in (demo-bug-seed))` -> skip `demo-bug-seed`/`marsbank-plan`/`marsbank-ios`; add labels `canceled` + `demo-reset`, transition `3` (`Cancelled`); cancel ad-hoc Project tasks.
    - Close bot-opened bug-fix PRs & delete branches; if a fix for an unfiled demo bug (Activity search missing account/payee, or `sentThisSol` counting received credits) merged into `main`, flag for clean revert PR.
    - No local state wipe needed (state lives in hosted `ctx.host.kv` with 24h TTL dedupe plus live Jira/GitHub lookups); optionally verify `marsbank-triage` is `running` via `cursor-agent-sdk` `get_deployment` (`slug: "marsbank-triage"`).
 4. **Figma design-sync reset (`WV9rQu1zH0OmIgzkYtaI77`, `#mars-bank-design` `C0CN89MPD4H`):**
    - Close open `figma-demo` / live `design-to-code` / `design-sync` PRs (not `#57`/`#58`/`MARS-29`) & delete branches; if one merged to `main`, open a clean `git revert` PR.
-   - JQL `project = MARS AND labels in (design-to-code, design-sync) AND key != MARS-29 AND (labels is EMPTY OR labels != canceled)` -> add `canceled` + `demo-reset`, `assignee: null`, transition `3` (`Cancelled`), comment; cancel ad-hoc Project tasks.
+   - JQL `project = MARS AND labels in (design-to-code, design-sync) AND key != MARS-29 AND status != Cancelled` -> add `canceled` + `demo-reset`, `assignee: null`, transition `3` (`Cancelled`), comment; cancel ad-hoc Project tasks.
    - Via Figma MCP (`create_session`): ensure node `2023:14` on Settings `23:2705` is named `PayID & transfer limits — Ready for dev`; remove any temporary `_Proposed` page. Leave Slack history as-is; note optional manual archiving of `sync/*-demo-*` Figma branches.
 5. **Report:** Summarize changed Jira keys, closed/kept PRs, Project updates, `marsbank-triage` deployment status, and Figma node `2023:14` / `button-leading-icon` baseline confirmation.
